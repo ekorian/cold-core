@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'bun:test';
-import { BOTTOM, FILED, FOES, ID, ITEMS, OVERDUE, SHARDS, SKILLS, SLOTS, STACKS, TRACKS, TUNGSTEN, W, WEAPONS, type Skill } from '../src/data.ts';
+import { SKY, FILED, FOES, ID, ITEMS, OVERDUE, SHARDS, SKILLS, SLOTS, STACKS, TRACKS, TUNGSTEN, W, WEAPONS, type Skill } from '../src/data.ts';
 import { Game, type Foe } from '../src/sim.ts';
 import { FIRST_MEMORY, MEMORIES } from '../src/story.ts';
 import { AIR, GLASS, makeWorld, ORE, PANE, World } from '../src/world.ts';
@@ -25,7 +25,7 @@ test('the last hot layer needs the Tungsten shell, and the frost at the bottom i
   for (let x = 0; x < W; x++) for (let y = STACKS; y < STACKS + 9; y++) { assert.ok(g.world.solid(x, y)); assert.equal(g.hardness(x, y), 99); }
   g.p.tungsten = true;
   assert.equal(g.hardness(200, STACKS + 1), 7);
-  for (let x = 0; x < W; x++) assert.equal(g.hardness(x, BOTTOM), 99);
+  for (let x = 0; x < W; x++) assert.equal(g.hardness(x, SKY), 99);
   for (const [n, k] of TUNGSTEN) assert.ok(g.world.t.filter((t) => t === ORE + ID[n]).length > k * 20, n);
 });
 

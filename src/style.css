@@ -33,6 +33,10 @@ b, h1, h2, h3 { font-family: var(--pix); font-weight: 400; letter-spacing: .02em
 #info .cr { color: var(--gold); }
 #goal { position: absolute; top: 14px; left: 50%; translate: -50% 0; font-size: 20px; line-height: 1.1; padding: 6px 14px; background: rgba(10,17,29,.72); max-width: min(440px, 42vw); text-align: center; text-wrap: balance; }
 #goal:empty { display: none; }
+.bright #bars:not(:empty), .bright #info:not(:empty) { background: rgba(10,17,29,.72); box-shadow: 0 0 0 8px rgba(10,17,29,.72); }
+.touch.bright #bars:not(:empty), .touch.bright #info:not(:empty) { box-shadow: 0 0 0 6px rgba(10,17,29,.72); }
+.bright #info .zone { color: #b9c9dc; }
+.bright #info .signal { color: #d3b0ff; }
 #boss { position: absolute; top: 62px; left: 50%; translate: -50% 0; width: min(420px, 60vw); text-align: center; font-size: 26px; }
 #boss i { display: block; height: 14px; background: var(--deep); border: 2px solid #070c18; box-shadow: 0 0 0 1px var(--line); }
 #boss s { display: block; height: 100%; background: #c86cf0; transform-origin: left; }
@@ -141,6 +145,13 @@ button.card:hover:not(:disabled) { background: #22344f; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
 
 #loading { position: fixed; inset: 0; display: grid; place-items: center; font: 24px/1.3 monospace; color: var(--mute); }
+
+#panel.finale { background: rgba(5,9,18,.94); }
+.stage { width: min(100%, 560px); image-rendering: pixelated; box-shadow: 0 0 0 3px var(--line); }
+.finale .printed { width: min(640px, 100%); max-height: calc(100dvh - 20px); overflow: auto; }
+.finale .say { font-size: 20px; line-height: 1.5; text-wrap: pretty; min-height: 4.5em; }
+.finale .after { display: grid; gap: 11px; max-height: calc(100dvh - 190px); overflow: auto; padding-bottom: 26px; mask-image: linear-gradient(#000 calc(100% - 30px), transparent); }
+.finale .printed:has(.after) { overflow: hidden; }
 
 /* ---- touch: thumb stick on the left, jets and weapons on the right */
 .touch, .touch * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }

@@ -38,12 +38,15 @@ async function boot() {
   const enter = (g: Game) => {
     game = g; playing = true;
     ui.attach(g); view.reset(g); ui.close(); g.events = [];
+    if (g.p.over) ui.over();
     if (!g.p.said.includes('wake')) { g.say('wake'); g.say('wake2'); }
     save();
   };
   ui.onNew = (seed) => enter(new Game(newProgress(seed)));
   ui.onContinue = () => enter(playing ? game : load() ?? new Game(newProgress(7)));
   ui.onSave = save;
+  ui.onBefore = () => { try { localStorage.setItem(SAVE + '-before', game.save()); } catch { /* storage is full or off */ } };
+  ui.onBack = () => { try { const s = localStorage.getItem(SAVE + '-before'); if (s) { enter(Game.load(s)); return true; } } catch { /* storage is off */ } return false; };
   keys.menuOpen = () => ui.open !== null;
   keys.onAny = () => sound.start();
   addEventListener('pagehide', save);
@@ -69,10 +72,10 @@ async function boot() {
     if (e.e === 'radio') ui.radio(e.key);
     else if (e.e === 'gauge') ui.gauge(e.g);
     else if (e.e === 'note') ui.say(null, e.text);
-    else if (e.e === 'unlock') { ui.say(null, UNLOCK[e.id]); save(); } else if (e.e === 'boss') { ui.boss(e.kind, e.what); save(); } else if (e.e === 'dead') { view.snap(game); ui.printed(e.why); save(); } else if (e.e === 'end') { ui.theEnd(e.at); save(); } else if (e.e === 'log') ui.log(e.n); else if (e.e === 'memory') { ui.scene(e.n); save(); } else if (e.e === 'truth') truth = true; else if (e.e === 'dock') pendingDock = true;
+    else if (e.e === 'unlock') { ui.say(null, UNLOCK[e.id]); save(); } else if (e.e === 'boss') { ui.boss(e.kind, e.what); save(); } else if (e.e === 'dead') { view.snap(game); ui.printed(e.why); save(); } else if (e.e === 'end') { ui.theEnd(e.at); save(); } else if (e.e === 'log') ui.log(e.n); else if (e.e === 'over') { save(); ui.over(); } else if (e.e === 'memory') { ui.scene(e.n); save(); } else if (e.e === 'truth') truth = true; else if (e.e === 'dock') pendingDock = true;
   };
 
-  const LABEL = { ship: 'Open the ship', garden: 'Talk to Old Ambrose', bertha: 'Talk to Bertha', camp: 'Camp Tallow', murmur: 'Talk to Murmur', truffle: 'Talk to Old Truffle', other: 'Look inside', tansy: 'Talk to Tansy', quarters: 'Deck 9 Quarters', kest: 'Talk to Warden Kest', graves: 'Look around', hive: 'Talk to Accountant Two', door: 'Open the sealed door', train: 'Board the Night Train', copy: 'Talk to Copy 17', reactor: 'The Quiet Reactor', arch: 'Talk to the Archsorcerer', aster: 'Talk to Pilot Aster', reading: 'Talk to the Librarian', memory: 'Look into the glass', locker: 'Open the locker' };
+  const LABEL = { ship: 'Open the ship', garden: 'Talk to Old Ambrose', bertha: 'Talk to Bertha', camp: 'Camp Tallow', murmur: 'Talk to Murmur', truffle: 'Talk to Old Truffle', other: 'Look inside', tansy: 'Talk to Tansy', quarters: 'Deck 9 Quarters', kest: 'Talk to Warden Kest', graves: 'Look around', hive: 'Talk to Accountant Two', door: 'Open the sealed door', train: 'Board the Night Train', copy: 'Talk to Copy 17', reactor: 'The Quiet Reactor', arch: 'Talk to the Archsorcerer', aster: 'Talk to Pilot Aster', reading: 'Talk to the Librarian', memory: 'Look into the glass', tree: 'The old tree', one: 'Talk to Copy 1', chair: 'The chair', mint: 'Talk to a Blank', cabin: 'Cabin Zero', well: 'Look into the well', nodoor: 'Knock on the door', locker: 'Open the locker' };
   let last = performance.now(), left = 0, bellAt = 0;
   const loop = (now: number) => {
     const dt = Math.min(0.1, (now - last) / 1000);

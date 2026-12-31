@@ -1,7 +1,7 @@
-import type { MachineId, DriverId } from './data.ts';
+import type { DriverId, Ending, MachineId } from './data.ts';
 
-export type Face = 'iris' | 'okonjo' | 'ambrose' | 'bertha' | 'fish' | 'murmur' | 'truffle' | 'kest' | 'tansy' | 'conductor' | 'bee' | 'arch' | 'copy' | 'aster' | 'slime' | 'librarian' | 'first';
-export const NAMES: Record<Face, string> = { iris: 'IRIS', okonjo: 'Dr. Okonjo', ambrose: 'Old Ambrose', bertha: 'Bertha', fish: 'The Old Fish', murmur: 'Murmur', truffle: 'Old Truffle', kest: 'Warden Kest', tansy: 'Tansy', conductor: 'The Conductor', bee: 'Accountant Two', arch: 'The Archsorcerer', copy: 'Copy 17', aster: 'Pilot Aster', slime: 'A lava slime', librarian: 'The Librarian', first: 'The signal' };
+export type Face = 'iris' | 'okonjo' | 'ambrose' | 'bertha' | 'fish' | 'murmur' | 'truffle' | 'kest' | 'tansy' | 'conductor' | 'bee' | 'arch' | 'copy' | 'aster' | 'slime' | 'librarian' | 'first' | 'blank';
+export const NAMES: Record<Face, string> = { iris: 'IRIS', okonjo: 'Dr. Okonjo', ambrose: 'Old Ambrose', bertha: 'Bertha', fish: 'The Old Fish', murmur: 'Murmur', truffle: 'Old Truffle', kest: 'Warden Kest', tansy: 'Tansy', conductor: 'The Conductor', bee: 'Accountant Two', arch: 'The Archsorcerer', copy: 'Copy 17', aster: 'Pilot Aster', slime: 'A lava slime', librarian: 'The Librarian', first: 'The signal', blank: 'A Blank' };
 
 /** One line on the radio. Each key is said once per save. */
 export const RADIO: Record<string, string> = {
@@ -65,6 +65,12 @@ export const RADIO: Record<string, string> = {
   sig2: 'I did not call you here to blame you. I called because I had to choose alone, and I do not think I chose well.',
   sig3: 'It is not far now. It is cold, and then it is not. Bring somebody, if you have somebody.',
   frost: 'It is a hundred and fifty below on the other side of that wall. The heater will not do it. And there is light behind it. Daylight.',
+  heated: 'A hundred and fifty below, and it is leaning on the wall. You need a Heated hull. Firesalt and felt moss, both from the Red Decks.',
+  z7: 'I do not have a word for this. There is a sky. There is a SKY. I am going to need you to describe the clouds.',
+  sig4: 'Ambrose and I planted all this. It took eleven years. He wanted tulips. I wanted somewhere to look up.',
+  sig5: 'I am on the big island near the bottom. I will be the one who looks like you. Please do not be polite. Be honest.',
+  bottom: 'That is the engine casing. It is the bottom of everything. Three hundred years of digging, and here is a floor.',
+  coins: 'There were seven old coins under the mattress. They are worth nothing, except that there is a well beside the ship, and it is a very deep well. It takes 42.',
   bell: 'I can hear a bell from below. It is noon, apparently. It is noon every nine minutes.',
   flower: 'Ambrose says his hat will tell you about each trip. I checked. It is a hat.',
 };
@@ -91,6 +97,8 @@ export const OKONJO = [
   { at: 3480, text: 'You found somebody down there with your face and a kettle. I have questions. Mostly about the kettle.' },
   { at: 4000, text: 'A golem brought back my library card. I never had a library card. It has my signature and a photograph of me laughing. I am keeping it.' },
   { at: 4500, text: 'I looked at a splinter of the glass under the microscope. There was a small me in it, looking at a splinter of glass. I went for a walk.' },
+  { at: 5000, text: 'You say there are clouds. Under the planet. I have closed my notebook. Some things should just be looked at.' },
+  { at: 5890, text: 'Whatever you do down there, I will write down that it was well considered. I always do.' },
   { at: 4790, text: 'Daylight. Under 4,800 metres of planet. I have packed a hat. For you. I am not going down there.' },
   { at: 3890, text: 'Glass that remembers. If it shows you something with me in it, I was not singing. That was the microscope.' },
   { at: 2990, text: 'Forty-one diggers, all with your seat position. I checked your file. It has one page, and the page is new.' },
@@ -251,6 +259,9 @@ export const UNLOCK: Record<MachineId | DriverId, string> = {
   digger: '', miner: '',
   spider: 'New machine: Spider Legs. Change it in the garage at the ship.',
   cap: 'New machine: Toadstool. It heals one hit per trip. Change it in the garage at the ship.',
+  island: 'New machine: Small Island. It was tied to the tree with a very long rope.',
+  star: 'New machine: The Night Sky. Somebody left the keys in it.',
+  stardust: 'New driver: Stardust.',
   crystal: 'New machine: The Geode. It hums when it is near something good.',
   golem: 'New driver: The Golem. One more hit, and very good manners.',
   hat: 'New machine: The Wizard\'s Cart. It floats, and lava leaves it alone.',
@@ -271,6 +282,103 @@ export const FURNACE_DOOR = 'A hot steel door, and a bell behind it. The sorcere
 export const INTO_GLASS = 'The rock ends here. Below it there is glass, all the way down, and there are pictures in the glass. A kitchen. A birthday. Somebody in a yellow digger, laughing. '
   + 'A book flies past on the other side, and then another one, and something very large and polite is trying to put them in order. It is hot rock first, though. The workshop has an idea about tungsten.';
 
-export const THE_END = 'A wall of frost, and the drill will not even touch it. Your breath stops in the air and stays there. '
+export const FROST_WALL = 'A wall of frost, and the drill will not even touch it. Your breath stops in the air and stays there. '
   + 'But there is light on the other side. It is not a lamp. It is blue, and it moves, like a sky with clouds in it. Somebody has planted a tree there, and it has leaves. '
-  + 'That is where the last chapter starts. There is still plenty to do above this line.';
+  + 'The workshop says: firesalt and felt moss. It also says: bring a hat.';
+
+/** With Ambrose on the roof, and when he gets off. */
+export const ROOF = {
+  ask: 'Down there? With you? I have not been down since the lights went out. ... Hold my watering can. No, wait, I will hold it.',
+  ride: 'Ambrose is on the roof. He is telling the rock what it used to be.',
+  tree: 'The rope is still tied. There is a small island on the end of it, bobbing. A sign on the trunk says: A. + 1, year 11.',
+  home: 'He gets down very slowly. He puts his hand on the bark. "You grew," he says. For a while he only looks up. Then he says: "This will do. This will do very well. Go on, I will put the kettle on."',
+  there: 'Look at that. Real clouds. I only ever sowed the one.',
+};
+
+export const ONE = {
+  first: 'Hello. I would know those boots anywhere. I have waited 300 years for somebody to disagree with me, or to agree. I am not sure which I am more afraid of. Did you come to talk, or did you come to win?',
+  again: 'You came back. I always do.',
+  fight: 'Good. I would not believe me either.',
+  beaten: 'Enough. You have been practising. ... So. It is your turn, then. The chair is right below. I will not stop you, and I will not tell you what I hope. That would not be fair on either of us.',
+  logs: 'You have read what they wrote. All of them. Marta\'s tea, and the lift, and the children. ... I never read it. I did not dare. Tell me about the tulips on deck 2. Did they come up?',
+  helmet: 'Is that my helmet? I threw it off the island the day I switched it off. It has a dent. It has my NAME in it. ... Our name. You keep it. It suits you.',
+  friend: 'They came up. Of course they did. ... Thank you. The chair is right below. Whatever you choose, you will not be choosing alone. That was the only part I got wrong.',
+  idle: 'I am just going to sit here and look at the sky a bit. Take your time. We have some.',
+};
+
+export const CHAIR = 'One seat, one switch, under a blue sky. There is a sandwich box on the seat, washed. The engine underneath is cold, and it has been waiting very politely. What do you do?';
+
+export const ENDING_TEXT: Record<Ending, string[]> = {
+  restart: [
+    'You put the star seed where the light used to be. It takes a moment to look around. Then it says, in its own way: oh, HERE.',
+    'The floor starts to hum. Far above you, nine hundred lids open, one after another, and nine hundred people say "Good morning" and "Is it six days already?"',
+    'Vesper turns around, slowly, like somebody getting out of bed. For the first time in 300 years it goes somewhere.',
+  ],
+  leave: [
+    'You take the dark ice, close the box, and leave the switch exactly as it is.',
+    'The Halcyon was never very broken. She only needed one good push. She goes up through the snow with nine hundred people asleep on board, and IRIS reading them the numbers, bigger and bigger ones.',
+    'Behind you Vesper gets small. It stays cold, and dark, and full of singing. Nobody will ever know, and it will be fine.',
+  ],
+  last: [
+    'You do not touch the switch. You go and find the plug of the printer.',
+    'It turns out it used a great deal of power, being sure that there would always be another you. It is enough for nine hundred people, and a stove, and lights along the corridor.',
+    'They wake up, and look at the snow, and somebody throws the first snowball. The number on your door stays the same. After a while you take it off.',
+  ],
+  home: [
+    'You sit down in the empty chair. It is exactly the right height.',
+    'Somebody deals you in. Somebody else is winning, and is unbearable about it. The soup is ready. It is snowing outside, very slowly, upwards.',
+    '"What number are you?" asks somebody, and somebody else says: "Leave it. They are home."',
+  ],
+};
+
+/** What happened to everybody. Each line is only shown if you met them. */
+export const AFTER: Record<Ending, Record<string, string>> = {
+  restart: {
+    ambrose: 'Ambrose is under his tree. He has planted a second one, in case somebody wants to sit opposite.',
+    bloom: 'The seed core at Camp Tallow opened in time. The Bloom lives there now, in the shade, and is learning about beans.',
+    nobloom: 'The rock has stopped singing. Sometimes, in the lift, somebody hums a little and cannot say where they know it from.',
+    murmur: 'Murmur has a radio programme. It is on at six. It knows four hundred words and uses all of them.',
+    arch: 'The Archsorcerer is awake again, and has been told that it is noon. He cried. Then he asked for a bigger bell.',
+    kest: 'Warden Kest checks badges at the new door. There is a queue. It is the best day of his life.',
+    copy: 'Copy 17 met Marta\'s great-great-grandchildren. They had brought a cake. It was very sweet.',
+  },
+  leave: {
+    ambrose: 'Ambrose stayed. You can see his tree from up there, if you know where to look, and if you are being sentimental.',
+    bloom: 'The Bloom is as big as a city now. It has a word for you. It is a warm one.',
+    murmur: 'Murmur kept the radio. Every now and then it reaches you, very faintly: "You are warm. Stay. That was a joke."',
+    arch: 'The Archsorcerer still rings the bell at noon. Down there, somebody has started ringing back.',
+    kest: 'Warden Kest guards an apartment with nobody in it. The sorcerers bring him soup. He says it has never been safer.',
+    copy: 'Copy 17 waved. Then they went down to the last island, and the two of them put the kettle on.',
+  },
+  last: {
+    ambrose: 'Ambrose gives gardening lessons on Tuesdays. People bring their own spoons.',
+    bloom: 'The children go down to listen to the Bloom on Sundays. It has started taking requests.',
+    murmur: 'Murmur was elected to the council. It ran on a promise of more air.',
+    arch: 'The Archsorcerer teaches physics. The hat is back. It is a little shorter.',
+    kest: 'Warden Kest made nine hundred badges in one night. Yours says "Me".',
+    copy: 'Copy 17 lives next door. You borrow each other\'s boots, because it makes no difference.',
+  },
+  home: {
+    ambrose: 'Ambrose comes by on Thursdays. He always knows the way.',
+    bloom: 'If you open the window you can hear the Bloom. Somebody here knows the second voice.',
+    murmur: 'There is a very small mushroom on the windowsill. It has asked everybody\'s name.',
+    arch: 'Far away, a bell. It is noon. It is always noon, and there is always soup.',
+    kest: 'Somebody has written "Badge, please" on the door. Nobody will say who.',
+    copy: 'Copy 17 moved in last week. They brought the kettle.',
+  },
+};
+export const OVER = 'That was the last of you, and it was a good one. Number % stays on the door, because nobody wants to take it off. They planted something under it. It is coming up.';
+
+export const MINT = {
+  first: 'Tap. Tap tap. Tap. (The Blank holds up a slate: WELCOME. WE MAKE THE MONEY. NOBODY HAS COLLECTED ANY FOR 300 YEARS. IS EVERYTHING ALRIGHT?)',
+  gift: 'Tap! (They all stop the presses for you. One of them polishes a new coin for a long time, bites it, although there is no mouth, and puts it in your hand. The slate says: GOOD FOR ONE THING. ANY THING.)',
+  idle: 'Tap tap. (The slate says: WE STILL DO NOT KNOW WHAT IT IS FOR. BUT LOOK HOW ROUND IT IS.)',
+};
+
+export const CABIN = {
+  first: 'A small house, a garden and warm light. Eleven people look up from a card game. They all have your face, at different ages. "Finally," says one. "We kept you a chair." Another one is already ladling soup.',
+  idle: 'Shut the door, it is raining upwards again. Cards, soup, or a nap? Or sit down. There is no hurry. That is the whole point of this place.',
+  soup: 'Copy 9 makes the soup. The secret is that you eat it. You feel one hit sturdier, for good.',
+  cards: 'Copy 23 shows you how to keep a straight face. IRIS will pay you 10% more and never know why.',
+  nap: 'Copy 31 teaches you the eleven-minute nap. Once per trip, you will simply wake up again.',
+};

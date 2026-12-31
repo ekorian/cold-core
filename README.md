@@ -2,7 +2,7 @@
 
 A 2D digging game for the browser. You drive a digging machine, collect ore, sell it at your crashed ship, buy better parts and go deeper. It starts as a normal mining job. It does not stay one.
 
-This version has the first five chapters: 4,800 metres, about five to ten hours. Play it online at [cold-core.vercel.app](https://cold-core.vercel.app).
+The game is complete: six chapters, 5,900 metres, four endings and two secret places. Play it online at [cold-core.vercel.app](https://cold-core.vercel.app).
 
 ## Play
 
@@ -37,7 +37,7 @@ On a phone or tablet, a stick appears under your left thumb: push it sideways to
 
 ## What is in this version
 
-- Seven zones: the Frost Field, the Blue Shafts, the Brine Dark, the Bloom, Hull Nine, the Red Decks and the Memory Stacks. Every world is random, and a world number brings the same one back.
+- Eight zones: the Frost Field, the Blue Shafts, the Brine Dark, the Bloom, Hull Nine, the Red Decks, the Memory Stacks and the Cold Core. Every world is random, and a world number brings the same one back.
 - An empty screen at the start. Each gauge appears the first time it matters, and stays.
 - Selling, twenty-one upgrades, seven weapons, and five barriers that need equipment: Dead Air, the Crush, a wall of hot rock, the furnace door and the last hot layer.
 - Ice crabs, shaft spiders, brine jaws and hedge mages. Bertha and Old Truffle can be fought or befriended. The Old Fish has to be faced.
@@ -46,10 +46,11 @@ On a phone or tablet, a stick appears under your left thumb: push it sideways to
 - Hull Nine, a sorcerers' castle inside a buried ship: halls, sealed cabins, lifts that run on spells, a night train, a deck that belongs to the bees, and forty-one parked diggers.
 - The Red Decks, a furnace with lava, a bell, slimes that follow heat, a thunderstorm that froze in the middle, a reactor to restart, and an Archsorcerer whose hat grows with his temper.
 - The Memory Stacks, a library in the glass: books that follow your lamp, crystal golems that want them back, a Librarian who returns things you used to know, and ten scenes from the first days.
+- The Cold Core: a blue sky under the planet, floating islands, somebody who has waited 300 years for you, and a chair with a switch.
+- Four endings. After most of them you go back to the moment before, so you can see the others. After one of them, you have a single life left.
+- Two secret places that no map shows.
 - Old Ambrose the gardener at 650 m, Camp Tallow, a base you can repair, and Murmur, a mushroom that learned to talk from your radio.
-- Six machines, three paints and seven drivers.
-
-Planned after this: the Cold Core, the endings and two secret places.
+- Eight machines, three paints and eight drivers.
 
 ## Code
 

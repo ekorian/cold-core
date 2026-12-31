@@ -5,13 +5,13 @@ Every art pack below is marked CC0 on its OpenGameArt page (checked on 30 Decemb
 | Pack | Artist | Used for |
 |---|---|---|
 | [Warped Caves](https://opengameart.org/content/warped-caves-pixel-art-pack) | ansimuz | Rock, plants, ice crab, garden and Bloom backgrounds |
-| [Sideview Sci-Fi](https://opengameart.org/content/sideview-sci-fi-patreon-collection) | ansimuz | Tracks and engine of the digger, the ship, metal plates, the Diver, IRIS |
+| [Sideview Sci-Fi](https://opengameart.org/content/sideview-sci-fi-patreon-collection) | ansimuz | Tracks and engine of the digger, the ship, metal plates, the Diver, Stardust, IRIS |
 | [Underwater Diving](https://opengameart.org/content/underwater-diving-pack) | ansimuz | Blue Shafts and Brine Dark backgrounds, brine jaw |
 | [Mountain at Dusk](https://opengameart.org/content/mountain-at-dusk-background) | ansimuz | Sky and mountains |
-| [GothicVania Town](https://opengameart.org/content/gothicvania-town) | ansimuz | Ambrose, the Miner, the Explorer, the Weaver, lamps, crates |
+| [GothicVania Town](https://opengameart.org/content/gothicvania-town) | ansimuz | Ambrose, the Miner, the Explorer, the Weaver, the Blanks, lamps, crates, the well, the house of Cabin Zero |
 | [GothicVania Swamp](https://opengameart.org/content/gotthicvania-swamp) | ansimuz | Spiders and Bertha |
 | [GothicVania Church](https://opengameart.org/content/gothicvania-church-pack) | ansimuz | Castle windows, sorcerers, the Archsorcerer, fireballs |
-| [Magic Cliffs](https://opengameart.org/content/magic-cliffs-environment) | ansimuz | The tree in the garden |
+| [Magic Cliffs](https://opengameart.org/content/magic-cliffs-environment) | ansimuz | The tree in the garden, the floating islands, the clouds under the world |
 | [Cave Tileset](https://opengameart.org/content/cave-tileset-4) | GrafxKid | The old mine in the Frost Field |
 | [Platshrooms](https://opengameart.org/content/platshrooms) | surt | Every mushroom, including Murmur and Old Truffle |
 | [Pixel Train Scene](https://opengameart.org/content/pixel-train-scene) | mrti14 | The Night Train |

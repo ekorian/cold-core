@@ -6,8 +6,9 @@ export const FISH = 1342; // where the Old Fish breaks the floor
 export const WALL = 2200; // the painted wall
 export const FURNACE = 3000; // the hot steel door of the Red Decks
 export const STACKS = 3900; // here the rock turns to glass
-export const BOTTOM = 4800; // where this version of the game stops
-export const H = BOTTOM + 40;
+export const SKY = 4800; // a wall of frost, and a blue sky behind it
+export const BOTTOM = 5900; // the engine casing, the end of the world
+export const H = BOTTOM + 160; // two secret places lie below it
 export const TRACK = 2510; // the floor of the Night Train tunnel
 export const TRACKS = [TRACK, 3400, 4300]; // lines A, B and C
 export const SHIP_X = 322;
@@ -63,8 +64,8 @@ export const ITEMS: Item[] = [
   { name: 'Tungsten', price: 650, zones: [5], rate: 1.1, use: 'For the next gate' },
   { name: 'Uranium glass', price: 780, zones: [5], rate: 0.5, use: 'Collectors love it. It loves them back' },
   { name: 'Cobalt-60', price: 900, zones: [5], rate: 0.5, use: 'For the next gate' },
-  { name: 'Firesalt', price: 1100, zones: [5], rate: 0.5, use: 'For a heated hull, much later' },
-  { name: 'Felt moss', price: 850, zones: [5], rate: 0.5, use: 'For a heated hull, much later' },
+  { name: 'Firesalt', price: 1100, zones: [5], rate: 0.5, use: 'Never cools down. Heated hull' },
+  { name: 'Felt moss', price: 850, zones: [5], rate: 0.5, use: 'Soft, and very stubborn about warmth. Heated hull' },
   { name: 'Badge', price: 0, zones: [5], rate: 0.25, use: 'Warden Kest would love these' },
   { name: 'Solid lightning', price: 1250, zones: [], rate: 0, use: 'Fills the battery at once', eat: 'Use' },
   { name: 'Hanging rain', price: 900, zones: [], rate: 0, use: 'Keeps you cool for a minute. Slimes lose you', eat: 'Use' },
@@ -76,8 +77,15 @@ export const ITEMS: Item[] = [
   { name: 'Thorium', price: 1300, zones: [6], rate: 0.9, use: 'Warm, calm and very old' },
   { name: 'Corium', price: 2600, zones: [6], rate: 0.35, use: 'Heavy. Do not lick, says Dr. Okonjo' },
   { name: 'Overdue book', price: 0, zones: [], rate: 0, use: 'Stamped 300 years ago. The Librarian is not angry' },
+  { name: 'Dark ice', price: 4500, zones: [], rate: 1.5, use: 'Fuel. One piece would lift a ship' },
+  { name: 'Star seed', price: 5200, zones: [], rate: 1, use: 'Small, warm, and in no hurry. It could start an engine' },
+  { name: 'Null metal', price: 4800, zones: [], rate: 1.4, use: 'Weighs nothing. Weightless frame' },
+  { name: 'Your first helmet', price: 0, zones: [], rate: 0, use: 'It has your name in it, and it still fits' },
+  { name: 'Frozen flame', price: 3900, zones: [], rate: 1.2, use: 'Two minutes without needing the heater', eat: 'Hold' },
 ];
 /** Only grows inside the Great Cap. */
+/** On the islands of the Cold Core. */
+export const SKY_ITEMS = ['Dark ice', 'Star seed', 'Null metal', 'Frozen flame'];
 /** Only in the Honey Works. */
 export const HIVE_ITEMS = ['Royal jelly', 'Amber wax', 'Singing comb'];
 export const CAP_ITEMS = ['Gill plank', 'Bouncecap', 'Shrinkcap', 'Upcap', 'Blackcap', 'Moonmilk'];
@@ -92,6 +100,7 @@ export const ZONES = [
   { name: 'Hull Nine', from: 2200, theme: 'snow', temp: 5, heat: 0, biomes: ['Great hall', 'Kitchens', 'Observatory'] },
   { name: 'The Red Decks', from: 3000, theme: 'scorch', temp: 180, heat: 0.25, biomes: ['Forge', 'Sealed', 'Flooded with coolant'] },
   { name: 'The Memory Stacks', from: 3900, theme: 'glass', temp: -20, heat: 0.1, biomes: ['City', 'Childhood', 'Static'] },
+  { name: 'The Cold Core', from: 4800, theme: 'meadow', temp: -150, heat: 0.3, biomes: ['Sky', 'Sky', 'Sky'] },
 ];
 
 /** The screen starts empty. Each gauge appears once, in this order, and stays. It does nothing before it is visible. */
@@ -157,6 +166,8 @@ export const RIBS: [string, number][] = [['Spring steel', 12], ['Cork stone', 6]
 export const LINING: [string, number][] = [['Lead', 20], ['Osmium', 5]];
 export const BORON: [string, number][] = [['Boron crystal', 15], ['Radium salt', 3]];
 export const TUNGSTEN: [string, number][] = [['Tungsten', 15], ['Cobalt-60', 5]];
+export const HEATED: [string, number][] = [['Firesalt', 10], ['Felt moss', 5]];
+export const NULLED: [string, number][] = [['Null metal', 6]];
 export const REACTOR: [string, number][] = [['Control rod', 4]];
 export const QUARTERS: [string, number][] = [['Access key', 1], ['Circuit slab', 6]];
 export const CAMP_REPAIR: [string, number][] = [['Titanium', 10], ['Lithium', 10]];
@@ -165,8 +176,8 @@ export const DRAW = { idle: 0.1, drill: 0.4, jets: 0.55 };
 export const ICE_AIR = 20;
 export const LAST_BREATH = 15; // seconds you have once the oxygen is gone
 
-export type MachineId = 'digger' | 'spider' | 'cap' | 'bee' | 'hat' | 'crystal';
-export type DriverId = 'miner' | 'explorer' | 'weaver' | 'diver' | 'witch' | 'mage' | 'golem';
+export type MachineId = 'digger' | 'spider' | 'cap' | 'bee' | 'hat' | 'crystal' | 'island' | 'star';
+export type DriverId = 'miner' | 'explorer' | 'weaver' | 'diver' | 'witch' | 'mage' | 'golem' | 'stardust';
 export const MACHINES: Record<MachineId, { name: string; what: string; trade: string; how: string }> = {
   digger: { name: 'The Digger', what: 'Tracks, a cabin and a good drill. Nothing strange about it.', trade: 'No gift, no price', how: 'You start with it' },
   spider: { name: 'Spider Legs', what: 'The spiders built it for you, to say sorry.', trade: 'Climbs walls without power, one hit less', how: 'Win over Bertha, 620 m' },
@@ -174,6 +185,8 @@ export const MACHINES: Record<MachineId, { name: string; what: string; trade: st
   bee: { name: 'The Bumble', what: 'It should not be able to fly. It nearly can.', trade: 'Climbs faster and glides, 4 fewer cargo slots', how: 'Bring six lost workers back to the Honey Works' },
   hat: { name: 'Wizard\'s Cart', what: 'It floats because nobody told it to stop.', trade: 'Lava does not touch it, uses 10% more power', how: 'Beat the Archsorcerer, 3,850 m' },
   crystal: { name: 'The Geode', what: 'Grown in a library, very quietly.', trade: 'Points to the best ore by itself, drills 10% slower', how: 'Bring three overdue books to the Librarian, 4,180 m' },
+  island: { name: 'Small Island', what: 'There is a tree on it. The tree has opinions.', trade: 'Glides down safely, turns slowly', how: 'Tied to the old tree, 5,000 m' },
+  star: { name: 'The Night Sky', what: 'Somebody parked a piece of the sky.', trade: 'Lights 3 blocks further. Everybody sees you coming', how: 'Finish the story' },
 };
 export const DRIVERS: Record<DriverId, { name: string; what: string; trade: string; how: string }> = {
   miner: { name: 'The Miner', what: 'Helmet, apron, sandwich.', trade: 'No gift, no price', how: 'You start as this one' },
@@ -183,9 +196,10 @@ export const DRIVERS: Record<DriverId, { name: string; what: string; trade: stri
   witch: { name: 'The Witch', what: 'The hat came first.', trade: 'Mushrooms last twice as long. Bees will be nervous', how: 'Teach Murmur ten words, 1,800 m' },
   mage: { name: 'The Apprentice', what: 'Passed the exam by accident.', trade: 'Weapons use 10% less power, one hit less', how: 'Teach Tansy three machine words, 2,400 m' },
   golem: { name: 'The Golem', what: 'Solid rock, soft heart.', trade: 'One more hit, 10% slower', how: 'Give five books back to crystal golems' },
+  stardust: { name: 'Stardust', what: 'You can see tomorrow through the sleeves.', trade: 'Falls slowly, one hit less', how: 'Finish the story' },
 };
 
-export type Kind = 'crab' | 'spider' | 'fish' | 'bertha' | 'mage' | 'capling' | 'oldfish' | 'truffle' | 'sorcerer' | 'bee' | 'slime' | 'slimelet' | 'arch' | 'golem' | 'book';
+export type Kind = 'crab' | 'spider' | 'fish' | 'bertha' | 'mage' | 'capling' | 'oldfish' | 'truffle' | 'sorcerer' | 'bee' | 'slime' | 'slimelet' | 'arch' | 'golem' | 'book' | 'one';
 export const FOES: Record<Kind, { name: string; hp: number; w: number; h: number }> = {
   crab: { name: 'Ice crab', hp: 30, w: 0.8, h: 0.85 },
   spider: { name: 'Shaft spider', hp: 60, w: 0.9, h: 0.6 },
@@ -196,6 +210,7 @@ export const FOES: Record<Kind, { name: string; hp: number; w: number; h: number
   slime: { name: 'Lava slime', hp: 360, w: 1.5, h: 0.8 },
   slimelet: { name: 'Small lava slime', hp: 110, w: 0.8, h: 0.45 },
   golem: { name: 'Crystal golem', hp: 540, w: 1.1, h: 1.35 },
+  one: { name: 'Copy 1', hp: 5200, w: 2.6, h: 1.9 },
   book: { name: 'Loose book', hp: 1, w: 0.7, h: 0.6 },
   arch: { name: 'The Archsorcerer', hp: 3000, w: 1.8, h: 2.7 },
   bee: { name: 'Worker bee', hp: 60, w: 0.8, h: 0.6 },
@@ -203,6 +218,19 @@ export const FOES: Record<Kind, { name: string; hp: number; w: number; h: number
   oldfish: { name: 'The Old Fish', hp: 700, w: 2.6, h: 2 },
   truffle: { name: 'Old Truffle', hp: 900, w: 2.4, h: 2.9 },
 };
+/** The four ways it can end. */
+export const ENDINGS = {
+  restart: { name: 'Restart', what: 'Wake everyone. The planet flies again', needs: 'Star seed' },
+  leave: { name: 'Leave', what: 'Fly home with the sleepers. Leave Vesper in peace', needs: 'Dark ice' },
+  last: { name: 'Last copy', what: 'Give the printer\'s power to the sleepers. You will be the last of you', needs: null },
+  home: { name: 'Cabin Zero', what: 'Sit down', needs: null },
+} as const;
+export type Ending = keyof typeof ENDINGS;
+/** What the copies in Cabin Zero teach you, one each. */
+export type Perk = 'soup' | 'cards' | 'nap';
+export const COINS = 42; // old coins for the well. Every opened cabin has seven
+export const PLATES = 8; // name plates for the door with no number
+export const TALK_LOGS = 12; // crew logs you need to have read before Copy 1 will talk
 export const OVERDUE = 3; // books the Librarian is missing
 export const FILED = 5; // books given back to golems before one of them comes along
 export const SHARDS = 4; // memory shards for one skill

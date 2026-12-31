@@ -1,7 +1,7 @@
-import { BOTTOM, CAP_ITEMS, FURNACE, H, HIVE_ITEMS, ID, ITEMS, POD, REBREATHER, RIBS, SALT_END, SHIP_X, STACKS, TRACK, TRACKS, W, WALL, ZONES } from './data.ts';
+import { BOTTOM, CAP_ITEMS, FURNACE, H, HIVE_ITEMS, ID, ITEMS, POD, REBREATHER, RIBS, SALT_END, SHIP_X, SKY, SKY_ITEMS, STACKS, TRACK, TRACKS, W, WALL, ZONES } from './data.ts';
 import { hash, noise, rng } from './rng.ts';
 
-export const AIR = 0, ROCK = 1, BRINE = 2, PLATE = 3, SOIL = 4, DEAD = 5, PRESS = 6, GROWTH = 7, HEDGE = 8, FLESH = 9, PAINT = 10, HOT = 11, HULL = 12, WAX = 13, DOOR = 14, LAVA = 15, ORE = 16, RED = 200, CLOUD = 202, GLASS = 203, PANE = 204, FROST = 205;
+export const AIR = 0, ROCK = 1, BRINE = 2, PLATE = 3, SOIL = 4, DEAD = 5, PRESS = 6, GROWTH = 7, HEDGE = 8, FLESH = 9, PAINT = 10, HOT = 11, HULL = 12, WAX = 13, DOOR = 14, LAVA = 15, ORE = 16, RED = 200, CLOUD = 202, GLASS = 203, PANE = 204, FROST = 205, TURF = 206;
 export const GATE_THICK = 6;
 
 export const isOre = (t: number) => t >= ORE && t < RED;
@@ -11,7 +11,7 @@ export const isSolid = (t: number) => t !== AIR && t !== BRINE && t !== LAVA;
 
 /** A room, in blocks: x and y are the top left corner of the open space. */
 export interface Room { x: number; y: number; w: number; h: number }
-export type RoomId = 'garden' | 'bertha' | 'camp' | 'locker' | 'murmur' | 'truffle' | 'other' | 'tansy' | 'quarters' | 'kest' | 'graves' | 'hive' | 'copy' | 'reactor' | 'arch' | 'reading' | 'memory';
+export type RoomId = 'garden' | 'bertha' | 'camp' | 'locker' | 'murmur' | 'truffle' | 'other' | 'tansy' | 'quarters' | 'kest' | 'graves' | 'hive' | 'copy' | 'reactor' | 'arch' | 'reading' | 'memory' | 'tree' | 'one' | 'chair' | 'mint' | 'cabin';
 
 export class World {
   readonly seed: number;
@@ -27,6 +27,10 @@ export class World {
   honey!: { x: number; y: number; rx: number; ry: number };
   /** The Frozen Storm, with its bolts of solid lightning. */
   storm!: { x: number; y: number; rx: number; ry: number; bolts: [number, number][][] };
+  /** The islands of the Cold Core: the same in every world. */
+  islands: { x: number; y: number; w: number; deep: number }[] = [];
+  /** Where your first helmet lies. */
+  helmet: [number, number] = [0, 0];
   /** Old scenes floating in the glass of the Memory Stacks. */
   memories: [number, number][] = [];
   /** Sealed cabins in Hull Nine, and the shafts where the lifts still run, on spells. */
@@ -44,12 +48,13 @@ export class World {
     this.edges[4] = new Int16Array(W).fill(WALL);
     this.edges[5] = new Int16Array(W).fill(FURNACE);
     this.edges[6] = new Int16Array(W).fill(STACKS);
+    this.edges[7] = new Int16Array(W).fill(SKY);
     this.generate();
   }
 
   zone(x: number, y: number): number {
     const c = x < 0 ? 0 : x >= W ? W - 1 : x | 0;
-    return y >= STACKS ? 6 : y >= FURNACE ? 5 : y >= WALL ? 4 : y >= this.edges[3][c] ? 3 : y >= this.edges[2][c] ? 2 : y >= this.edges[1][c] ? 1 : 0;
+    return y >= SKY ? 7 : y >= STACKS ? 6 : y >= FURNACE ? 5 : y >= WALL ? 4 : y >= this.edges[3][c] ? 3 : y >= this.edges[2][c] ? 2 : y >= this.edges[1][c] ? 1 : 0;
   }
 
   get(x: number, y: number): number {
@@ -118,6 +123,7 @@ export class World {
     this.hull(rng(seed ^ 0x52dce729));
     this.red(rng(seed ^ 0x2545f491));
     this.stacks(rng(seed ^ 0x3c6ef372));
+    this.core();
     for (let x = SHIP_X - 9; x < SHIP_X + 9; x++) t[x] = PLATE;
     for (let y = 8; y < WALL; y++) {
       for (let x = 1; x < W - 1; x++) {
@@ -219,7 +225,7 @@ export class World {
     const { t, seed } = this, off = (a: number, b: number) => Math.round(a + R() * (b - a)), side = R() < 0.5 ? 1 : -1;
     this.cap = { x: SHIP_X + side * off(46, 70), y: off(1880, 1930), rx: 38, ry: 27 };
     const cut = [0.6, 0.62, 0.59][this.biome[3]];
-    for (let y = SALT_END - 40; y < H; y++) {
+    for (let y = SALT_END - 40; y < WALL + 3; y++) {
       for (let x = 0; x < W; x++) {
         const e = this.edges[3][x];
         if (y < e - 1) continue;
@@ -267,7 +273,7 @@ export class World {
   private hull(R: () => number) {
     const { t, deco } = this, off = (a: number, b: number) => Math.round(a + R() * (b - a)), side = R() < 0.5 ? 1 : -1;
     const put = (x: number, y: number, v: number) => { if (x > 1 && x < W - 2 && y > WALL + 9 && y < FURNACE) t[y * W + x] = v; };
-    for (let y = WALL; y < H; y++) for (let x = 0; x < W; x++) t[y * W + x] = y < WALL + 3 ? PAINT : y < WALL + 9 ? HOT : y < FURNACE ? HULL : y < FURNACE + 6 ? HOT : PRESS;
+    for (let y = WALL; y < STACKS; y++) for (let x = 0; x < W; x++) t[y * W + x] = y < WALL + 3 ? PAINT : y < WALL + 9 ? HOT : y < FURNACE ? HULL : y < FURNACE + 6 ? HOT : PRESS;
     // hot pockets, where the reactor leaks
     for (let k = 0; k < 90; k++) {
       const cx = off(10, W - 10), cy = off(WALL + 30, FURNACE - 14), r = 2 + R() * 2.5;
@@ -354,7 +360,7 @@ export class World {
   private red(R: () => number) {
     const { t, deco } = this, off = (a: number, b: number) => Math.round(a + R() * (b - a)), side = R() < 0.5 ? 1 : -1, top = FURNACE + 9;
     const put = (x: number, y: number, v: number) => { if (x > 1 && x < W - 2 && y > top && y < STACKS - 1) t[y * W + x] = v; };
-    for (let y = FURNACE; y < H; y++) for (let x = 0; x < W; x++) {
+    for (let y = FURNACE; y < STACKS + 9; y++) for (let x = 0; x < W; x++) {
       if (y < FURNACE + 6 && isOre(t[y * W + x])) continue;
       t[y * W + x] = y < top ? HOT : y < STACKS ? RED : y < STACKS + 9 ? HOT : PRESS;
     }
@@ -433,13 +439,13 @@ export class World {
   /** A library of glass: wide halls full of hanging shelves. Some shelves are only a thin pane. */
   private stacks(R: () => number) {
     const { t, deco, seed } = this, off = (a: number, b: number) => Math.round(a + R() * (b - a)), side = R() < 0.5 ? 1 : -1, top = STACKS + 9;
-    for (let y = top; y < H; y++) for (let x = 0; x < W; x++) {
-      if (y >= BOTTOM) { t[y * W + x] = y < BOTTOM + 9 ? FROST : PRESS; continue; }
+    for (let y = top; y < SKY + 9; y++) for (let x = 0; x < W; x++) {
+      if (y >= SKY) { t[y * W + x] = y < SKY + 9 ? FROST : PRESS; continue; }
       const n = noise(x / 27, y / 13, seed + 91) * 0.78 + noise(x / 5, y / 5, seed + 93) * 0.22;
-      t[y * W + x] = y > top + 3 && y < BOTTOM - 4 && n > 0.53 ? AIR : GLASS;
+      t[y * W + x] = y > top + 3 && y < SKY - 4 && n > 0.53 ? AIR : GLASS;
     }
     // shelves
-    for (let y = top + 10; y < BOTTOM - 10; y += 7) {
+    for (let y = top + 10; y < SKY - 10; y += 7) {
       for (let x = 6; x < W - 16;) {
         const w = off(4, 9), thin = R() < 0.4;
         let free = R() < 0.62;
@@ -448,9 +454,9 @@ export class World {
         x += free ? w + off(3, 7) : 3;
       }
     }
-    this.scatter(R, top, BOTTOM - 1, GLASS, 6);
+    this.scatter(R, top, SKY - 1, GLASS, 6);
     for (let k = 0; k < 110; k++) { // hot spots, where the reactor dreams
-      const cx = off(10, W - 10), cy = off(top + 20, BOTTOM - 14), r = 1.6 + R() * 2;
+      const cx = off(10, W - 10), cy = off(top + 20, SKY - 14), r = 1.6 + R() * 2;
       for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (Math.hypot(x, y) < r && t[(cy + y) * W + cx + x] === GLASS) t[(cy + y) * W + cx + x] = R() < 0.14 ? ORE + ID['Corium'] : HOT;
     }
     const line = TRACKS[2];
@@ -471,11 +477,55 @@ export class World {
     };
     for (let k = 0; k < 10; k++) this.memories.push(spot(top + 12 + k * 84, top + 12 + (k + 1) * 84, 90));
     for (let k = 0; k < 5; k++) { const [x, y] = spot(3960 + k * 130, 3960 + (k + 1) * 130, 70); t[y * W + x] = ORE + ID['Overdue book']; }
-    for (let y = top + 4; y < BOTTOM - 2; y++) for (let x = 3; x < W - 3; x++) {
+    for (let y = top + 4; y < SKY - 2; y++) for (let x = 3; x < W - 3; x++) {
       const i = y * W + x, h = hash(x, y, seed + 97);
       if (t[i] !== AIR || t[i + W] !== GLASS || h > 0.13 || this.inRoom(x, y) || y + 1 === line || isSolid(t[i - 1]) || isSolid(t[i + 1]) || isSolid(t[i - W]) || isSolid(t[i - 2 * W])) continue;
       deco[i] = h < 0.06 ? 10 : h < 0.075 ? 11 : h < 0.09 ? 12 : h < 0.1 ? 8 : 0;
     }
+  }
+
+  // ---- the Cold Core
+  /** A blue sky, five kilometres down. It does not depend on the seed: everybody finds the same place. */
+  private core() {
+    const { t, deco } = this, R = rng(5900), off = (a: number, b: number) => Math.round(a + R() * (b - a)), top = SKY + 9, S = SHIP_X;
+    for (let y = top; y < H; y++) t.fill(y < BOTTOM ? AIR : y < BOTTOM + 4 ? PLATE : PRESS, y * W, (y + 1) * W);
+    const isle = (x: number, y: number, w: number, deep: number) => {
+      this.islands.push({ x, y, w, deep });
+      for (let c = 0; c < w; c++) {
+        const u = Math.abs((c + 0.5) / w - 0.5) * 2, d = Math.max(1, Math.round(deep * (1 - u ** 2.4) + (hash(x + c, y, 9) - 0.5) * 2.4));
+        for (let k = 0; k < d; k++) t[(y + k) * W + x + c] = TURF;
+      }
+    };
+    const rooms = { tree: { x: S - 14, y: 4990, w: 24, h: 10 }, one: { x: S - 22, y: 5786, w: 44, h: 14 }, chair: { x: S - 9, y: BOTTOM - 10, w: 18, h: 10 } };
+    isle(S - 17, 5000, 31, 9);
+    isle(S - 25, 5800, 50, 6);
+    const free = (x: number, y: number, w: number, deep: number) => this.islands.every((q) => x > q.x + q.w + 3 || x + w < q.x - 3 || y > q.y + q.deep + 7 || y + deep < q.y - 7) && !(y > BOTTOM - 26) && !Object.values(rooms).some((r) => x < r.x + r.w + 2 && x + w > r.x - 2 && y < r.y + r.h && y + deep > r.y - 4);
+    for (let k = 0; k < 2600 && this.islands.length < 150; k++) {
+      const w = off(8, 26), deep = off(3, 5 + w / 4), x = off(6, W - 34), y = off(top + 12, BOTTOM - 40), near = Math.abs(x + w / 2 - S) < 130;
+      if ((near || R() < 0.3) && free(x, y, w, deep)) isle(x, y, w, deep);
+    }
+    for (const q of this.islands) for (let y = q.y + 1; y < q.y + q.deep + 2; y++) for (let x = q.x; x < q.x + q.w; x++) {
+      if (t[y * W + x] !== TURF || q.y === 5800) continue;
+      let r = R() * 100;
+      for (const n of SKY_ITEMS) if ((r -= ITEMS[ID[n]].rate) < 0) { t[y * W + x] = ORE + ID[n]; break; }
+    }
+    const h = this.islands.filter((q) => q.y > 5300 && q.y < 5600 && Math.abs(q.x - S) < 90)[2];
+    this.helmet = [h.x + (h.w >> 1), h.y - 1];
+    for (const q of this.islands) { // trees, flowers and warm air
+      if (q.y === 5800 || q.y === 5000) continue;
+      for (let c = 2; c < q.w - 2; c++) {
+        const i = (q.y - 1) * W + q.x + c, u = hash(q.x + c, q.y, 13);
+        if (i === this.helmet[1] * W + this.helmet[0]) continue;
+        deco[i] = c === (q.w >> 1) && q.w > 14 && u < 0.6 ? 14 : u < 0.1 ? 8 : u < 0.5 ? 15 : 0;
+      }
+    }
+    t[this.helmet[1] * W + this.helmet[0]] = ORE + ID['Your first helmet'];
+    Object.assign(this.rooms, rooms, { mint: { x: S + 40, y: BOTTOM + 40, w: 30, h: 11 }, cabin: { x: S - 76, y: BOTTOM + 90, w: 26, h: 10 } });
+    for (const id of ['mint', 'cabin'] as const) {
+      const r = this.rooms[id];
+      for (let y = r.y; y <= r.y + r.h; y++) t.fill(y === r.y + r.h ? (id === 'cabin' ? SOIL : PLATE) : AIR, y * W + r.x, y * W + r.x + r.w);
+    }
+    if (hash(this.seed, 20, 6) < 0.05) for (let y = BOTTOM; y < this.rooms.mint.y; y++) t.fill(AIR, y * W + this.rooms.mint.x + 13, y * W + this.rooms.mint.x + 16); // one world in twenty has a hole in the floor
   }
 
   /** The Old Fish breaks the floor: a lake opens around this point, with a ledge on each side. */

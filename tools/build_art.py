@@ -103,6 +103,7 @@ THEMES = {
     'hot': ['#141a0c', '#33421a', '#5f7a26', '#a3cc3a', '#efff9c'], 'honey': ['#2a1204', '#7a3a0a', '#c87a14', '#f0ac2e', '#fff0a6'],
     'lava': ['#3a0c06', '#8a1f0a', '#d8481a', '#ff9a2a', '#fff0a0'], 'scorch': ['#1c0a0e', '#4a1c1c', '#8a3a30', '#d8786a', '#ffe0c8'], 'storm': ['#0c1232', '#26356e', '#5570b8', '#b4d4f6', '#ffffff'],
     'glass': ['#0c2c40', '#1f6a8a', '#5cc4cc', '#c8fff0', '#ffffff'], 'frost': ['#10183a', '#3a5a9c', '#8ab4e8', '#e0f0ff', '#ffffff'],
+    'meadow': ['#3a2214', '#6a4426', '#9a7038', '#7cc84a', '#f0ffb0'], 'copper': ['#1a0f12', '#4a2a22', '#8a5535', '#c98f52', '#f6d79a'],
     'wood': ['#1c100c', '#4a2c1c', '#7a4c2c', '#b07a44', '#e8c088'],
 }
 
@@ -144,12 +145,16 @@ ITEMS = [  # name, icon, colour (None keeps the icon as drawn)
     # the Memory Stacks
     ('Memory shard', 'I_Diamond', '#9ffcff'), ('Quantum salt', 'I_Crystal03', '#e8f0ff'), ('Name plate', 'E_Metal07', '#d8b36a'), ('Iridium', 'I_Rock05', '#d0a8ff'),
     ('Thorium', 'ORE', '#ffdf6e'), ('Corium', 'I_SolidShell', None), ('Overdue book', 'W_Book06', None),
+    # the Cold Core
+    ('Dark ice', 'I_Diamond', '#5a6cff'), ('Star seed', 'I_Opal', '#fff2b0'), ('Null metal', 'ORE', '#6a7090'), ('Your first helmet', 'HELMET', None), ('Frozen flame', 'I_Torch02', None),
 ]
 
 
 def icon(name, col):
     if name == 'ORE':
         return ramp(load('mineral-icons/ore_grayscale.png'), shades(col)[1:], .75)
+    if name == 'HELMET':
+        return load('minery-icons/Mineria.png').crop((0, 0, 32, 32))
     a = load('rpg-icons/' + name + '.png').crop((1, 1, 33, 33))
     if not col:
         return a
@@ -205,7 +210,7 @@ def gear():
         'echo': rpg('S_Wind03'),
         'drill': mine(1, 1), 'hull': rpg('E_Metal04'), 'oxygen': rpg('P_Blue06'), 'battery': rpg('S_Thunder01'), 'cargo': mine(1, 4),
         'lamp': mine(0, 0), 'jets': rpg('S_Fire03'), 'scanner': rpg('I_Telescope'),
-        'ribs': rpg('E_Metal03'), 'tungsten': ramp(rpg('E_Metal01'), ['#10181c', '#3a5058', '#7a98a4', '#c4dce4', '#ffffff']), 'boron': ramp(rpg('E_Metal09'), ['#1a1030', '#4a2f86', '#8a6ad8', '#c8b4ff', '#ffffff']), 'lining': ramp(rpg('I_SilverBar'), ['#10131c', '#3a4256', '#6d7a94', '#a8b4c8', '#e4eaf4']),
+        'ribs': rpg('E_Metal03'), 'heated': ramp(rpg('S_Fire03'), ['#3a0c06', '#b83a14', '#ff9a2a', '#ffe08a', '#ffffff']), 'nulled': rpg('I_Feather02'), 'coin': ramp(rpg('I_BronzeCoin'), ['#3a1c10', '#8a4a22', '#d08a48', '#ffd9a0']), 'tungsten': ramp(rpg('E_Metal01'), ['#10181c', '#3a5058', '#7a98a4', '#c4dce4', '#ffffff']), 'boron': ramp(rpg('E_Metal09'), ['#1a1030', '#4a2f86', '#8a6ad8', '#c8b4ff', '#ffffff']), 'lining': ramp(rpg('I_SilverBar'), ['#10131c', '#3a4256', '#6d7a94', '#a8b4c8', '#e4eaf4']),
         'rebreather': ramp(rpg('C_Elm04'), ['#1c0f08', '#6b3a14', '#c8862e', '#ffd27a', '#fff6d8']),
     }
     sheet = Image.new('RGBA', (32 * len(G), 32))
@@ -225,6 +230,8 @@ PAINT = {
     'spider': [['#1a1024', '#4a2f6e', '#8a5cc4', '#c8a0f4', '#f4e6ff'], ['#0a201c', '#1f5a4a', '#3fa07c', '#9ae0b8', '#e8fff0'],
                ['#240e14', '#6a2434', '#c04a5c', '#f49aa0', '#ffe8e4']],
     'bee': [['#2a1608', '#8a5a10', '#e0a41a', '#ffd84a', '#fff3a8'], ['#1a0f24', '#5a3a7a', '#a878d0', '#dcb8f4', '#f8f0ff'], ['#0a2018', '#2a6a50', '#58b088', '#b0ecc8', '#f0fff6']],
+    'island': [['#16301a', '#3f7a34', '#8cc04a', '#d8ee7a', '#fbffd8'], ['#3a1c10', '#8a4a22', '#e0903a', '#ffd27a', '#fff6d8'], ['#1a1c3a', '#4a4f8a', '#8a9ad8', '#ccd8ff', '#ffffff']],
+    'star': [['#070a24', '#141c52', '#26338a', '#4a5cc8', '#b8c4ff'], ['#1c0824', '#4a1c5a', '#7a3a98', '#b87ad8', '#f0ccff'], ['#04201c', '#0f4a44', '#1f7a70', '#5cc4b0', '#ccfff0']],
     'crystal': [['#0c2a4a', '#2a7ab8', '#6cc8f0', '#c0f0ff', '#ffffff'], ['#2a1040', '#7a3a98', '#c07ad8', '#f0c0ff', '#ffffff'], ['#0c3028', '#2a8a6a', '#6cd8b0', '#c8ffe8', '#ffffff']],
     'hat': [['#140c30', '#3a2a86', '#6a55d8', '#a99cff', '#f0ecff'], ['#2a0c14', '#7a1f3a', '#c8486a', '#ff9ab0', '#ffe8ee'], ['#0a2018', '#1f6a50', '#48b088', '#a8f0cc', '#f0fff6']],
     'cap': [['#2a0f14', '#8a2f34', '#d85a50', '#ffa890', '#ffeadd'], ['#0c1c2a', '#2a5a7a', '#4a9ac8', '#a0d8f0', '#f0fbff'],
@@ -289,6 +296,43 @@ def cap_body(i, pal):
     top = shroom(c, r, 97, 98, 64, 95).crop((0, 0, 64, 15))
     g.alpha_composite(top, (66 - top.width // 2, CH - 69))
     return g
+
+
+def island_body(i, pal):
+    """A small island that agreed to be a machine."""
+    o, b = Image.new('RGBA', (CW, CH)), (0, 1, 2, 1)[i % 4]
+    cliffs = load('magic-cliffs/tileset.png')
+    isle = tight(cliffs.crop((40, 22, 142, 100)))
+    isle = isle.crop((0, 0, min(isle.width, 100), min(74, isle.height))).resize((92, 40), Image.LANCZOS)
+    isle.putalpha(isle.getchannel('A').point(lambda v: 255 if v > 120 else 0))
+    tree = tight(cliffs.crop((194, 44, 318, 162)))
+    tree = tree.resize((38, 36), Image.LANCZOS)
+    tree.putalpha(tree.getchannel('A').point(lambda v: 255 if v > 120 else 0))
+    cab = body(i, pal, False).crop((0, 0, CW, CH - 20))
+    o.alpha_composite(tree, (4, CH - 70 - b))
+    o.alpha_composite(cab, (0, 0))
+    o.alpha_composite(isle, (4, CH - 40))
+    o.alpha_composite(cab.crop((48, CH - 60, CW, CH - 30)), (48, CH - 60))
+    return o
+
+
+def star_body(i, pal):
+    """The Night Sky: somebody parked a piece of it."""
+    g, o, r, b = body(i, pal, False), Image.new('RGBA', (CW, CH)), random.Random(3), (0, 1, 2, 1)[i % 4]
+    q = g.load()
+    for n in range(150):
+        x, y = r.randrange(8, 86), r.randrange(CH - 60, CH - 16)
+        if q[x, y][3] and q[x, y][2] > 60:
+            q[x, y] = rgba(['#ffffff', '#ffe27a', '#9fd4ff'][(n + i) % 3])
+    d = ImageDraw.Draw(o)
+    d.arc((-6, CH - 44, 100, CH - 20), 180, 360, fill=rgba('#c8a0ff'), width=2)
+    o.alpha_composite(g, (0, 0))
+    d = ImageDraw.Draw(o)
+    d.arc((-6, CH - 44, 100, CH - 20), 0, 180, fill=rgba('#ffd86a'), width=3)
+    a = i * math.pi / 2
+    x, y = 46 + math.cos(a) * 46, CH - 32 + math.sin(a) * 12
+    d.ellipse((x - 4, y - 4, x + 4, y + 4), fill=rgba('#fff0b8'))
+    return o
 
 
 def geode_body(i, pal):
@@ -357,7 +401,7 @@ def drill(k, cols=('#f3f8fc', '#b9c5d2', '#74829a', '#3b4256')):
 
 
 def machines():
-    kinds = {'digger': body, 'spider': spider_body, 'cap': cap_body, 'bee': bee_body, 'hat': cart_body, 'crystal': geode_body}
+    kinds = {'digger': body, 'spider': spider_body, 'cap': cap_body, 'bee': bee_body, 'hat': cart_body, 'crystal': geode_body, 'island': island_body, 'star': star_body}
     sheet = Image.new('RGBA', (CW * 4, CH * 3 * len(kinds)))
     for j, (k, fn) in enumerate(kinds.items()):
         for v in range(3):
@@ -417,6 +461,39 @@ def ambrose():
     return r
 
 
+def stardust():
+    r = []
+    for i, f in enumerate(frames(load('sideview-sci-fi/detective-walk.png'), 32)):
+        g, rnd = ramp(f, ['#0a0e30', '#1c2670', '#3f50b8', '#8fa0f0']), random.Random(5)
+        q = g.load()
+        for n in range(60):
+            x, y = rnd.randrange(g.width), rnd.randrange(g.height)
+            if q[x, y][3]:
+                q[x, y] = rgba(['#ffffff', '#ffe27a', '#bfe4ff'][(n + i) % 3])
+        r.append(g)
+    return r
+
+
+def blanks():
+    """The Blanks: teal overalls, and a smooth copper coin for a head."""
+    coin = load('rpg-icons/I_BronzeCoin.png').crop((1, 1, 33, 33)).resize((20, 20), Image.LANCZOS)
+    coin.putalpha(coin.getchannel('A').point(lambda v: 255 if v > 120 else 0))
+    coin, r = ramp(coin, ['#3a1c10', '#8a4a22', '#d08a48', '#ffd9a0']), []
+    for f in frames(load('gothicvania-town/bearded-idle.png'), 40)[:4]:
+        f = ramp(f, ['#0a1e24', '#12454c', '#2f8088', '#7cc4c0'])
+        q = f.load()
+        for y in range(18):
+            for x in range(40):
+                q[x, y] = (0, 0, 0, 0)
+        top = [x for x in range(40) if q[x, 19][3]]
+        cx = (min(top) + max(top)) // 2 if top else 20
+        o = Image.new('RGBA', (44, 54))
+        o.alpha_composite(f, (2, 7))
+        o.alpha_composite(coin, (cx - 8, 6))
+        r.append(o)
+    return r
+
+
 def gif(path):
     im, r = Image.open(PACKS + path), []
     for i in range(im.n_frames):
@@ -455,6 +532,7 @@ def people():
         'witch': witch(),
         'mage': [load('mages-rework/mage-light.png').crop((x * 24, 32, x * 24 + 24, 64)) for x in (0, 1, 2, 1)],
         'golem': [load('golems/golem_7.png')] * 2,
+        'stardust': stardust(),
     }
     sheet, info = Image.new('RGBA', (64 * 4, 56 * len(drivers))), {}
     for j, (k, fr) in enumerate(drivers.items()):
@@ -511,6 +589,7 @@ def sprites():
         'fire': frames(load('gothicvania-church/fireball.png'), 26),
         'golem': same_box([flip(f) for f in frames(load('walking-ice-golem/walking-ice-golem-48px.png'), 48)]),
         'librarian': [double(f) for f in same_box([flip(f) for f in frames(load('walking-ice-golem/walking-ice-golem-48px.png'), 48)])],
+        'blank': same_box(blanks()), 'cook': same_box([ramp(f, ['#1c100c', '#6a3a1c', '#d8a45a', '#fff0d0'], 1, lambda r, g, b: abs(r - b) < 70 and b > 40 and r < 215) for f in helmet(frames(load('gothicvania-town/bearded-idle.png'), 40))]),
         'book': books(), 'slime': same_box(slimes(1)), 'slimelet': same_box(slimes(.6)),
         'arch': [double(f) for f in same_box([flip(hue(f, -50, 1.1, 1.45)) for f in frames(load('gothicvania-church/wizard.png'), 81)[4:13]])],
         'copy': same_box([hue(f, 0, .25, .8) for f in helmet(frames(load('gothicvania-town/bearded-idle.png'), 40))]),
@@ -565,7 +644,7 @@ def portraits():
          'murmur': pic(shroom(2, 0, 97, 98, 64, 95), '#4a1c66', 1.4, 14), 'truffle': pic(shroom(0, 0, 162, 98, 96, 95), '#3a1430', 1, 16),
          'kest': load('cyberpunk-portraits/Cyber_Faces_002.png').crop((96, 96, 192, 192)), 'tansy': pic(tansy()[0], '#2c3f78', 2, 6),
          'arch': pic(flip(hue(frames(load('gothicvania-church/wizard.png'), 81)[6], -50, 1.1, 1.45)), '#5a1a14', 1.7, 6), 'copy': pic(hue(helmet(frames(load('gothicvania-town/bearded-idle.png'), 40))[0], 0, .25, .8), '#4a2018', 2.6, 8),
-         'aster': pic(diver()[0], '#1c2a5c', 2.6, 12), 'librarian': pic(flip(frames(load('walking-ice-golem/walking-ice-golem-48px.png'), 48)[0]), '#1c4a68', 1.8, 8), 'first': pic(hue(helmet(frames(load('gothicvania-town/bearded-idle.png'), 40))[0], 0, .05, 1.35), '#2a5a78', 2.6, 8),
+         'aster': pic(diver()[0], '#1c2a5c', 2.6, 12), 'blank': pic(blanks()[0], '#123a44', 2.4, 8), 'librarian': pic(flip(frames(load('walking-ice-golem/walking-ice-golem-48px.png'), 48)[0]), '#1c4a68', 1.8, 8), 'first': pic(hue(helmet(frames(load('gothicvania-town/bearded-idle.png'), 40))[0], 0, .05, 1.35), '#2a5a78', 2.6, 8),
          'slime': pic(slimes(1)[0], '#4a1810', 1.4, 40),
          'conductor': pic(conductor()[0], '#4a3a2a', 2.6, 12), 'bee': pic(gif('wasp/waspy_boi_2.gif')[0], '#8a4a10', 2, 26)}
     sheet = Image.new('RGBA', (96 * len(P), 96), rgba('#142131'))
@@ -671,6 +750,19 @@ def scenery():
         d.rectangle((x, 0, x + 4, 191), fill=rgba('#23606e'))
         d.line((x, 0, x, 191), fill=rgba('#3f98a0'))
     save(dim(shelf, .8), 'back6')
+    # the sky at the bottom of the world
+    clouds = load('magic-cliffs/clouds.png')
+    tones = {(237, 246, 215): '#ffffff', (200, 231, 200): '#dceeff', (167, 228, 197): '#b0d6fa', (157, 229, 189): '#98c8f4'}
+    bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+    q = clouds.load()
+    for y in range(clouds.height):  # white tops, and undersides that thin out into the blue
+        for x in range(clouds.width):
+            p = q[x, y]
+            q[x, y] = rgba(tones[p[:3]]) if p[3] and p[:3] in tones and (y - 84) / 110 < (bayer[y % 4 * 4 + x % 4] + .5) / 16 else (0, 0, 0, 0)
+    blue = Image.new('RGBA', (544, 640), rgba('#5fa6ea'))
+    blue.alpha_composite(clouds, (0, 50))
+    blue.alpha_composite(ImageChops.offset(flip(clouds), 210, 0), (0, 370))
+    save(blue, 'back7')
     train = load('pixel-train/z_0.png').crop((131, 0, 580, 97))
     q = train.load()
     for y in range(train.height):
@@ -705,7 +797,7 @@ def scenery():
     steel = ['#141830', '#333f74', '#6474b0', '#a8b8e8', '#f4ecc8']
     ic = lambda box, th: ramp(tight(ROCK.crop(box)), THEMES[th])
     P = {
-        'ship': tight(ship), 'crates': load(town + 'crate-stack.png'), 'lamp': load(town + 'street-lamp.png'), 'barrel': load(town + 'barrel.png'),
+        'ship': tight(ship), 'crates': load(town + 'crate-stack.png'), 'lamp': load(town + 'street-lamp.png'), 'barrel': load(town + 'barrel.png'), 'house': load(town + 'house-a.png'), 'well': load(town + 'well.png'),
         'tree': tight(cliffs.crop((194, 44, 318, 162))), 'shroom': shroom(0, 2, 37, 146, 30, 47), 'shroom2': shroom(2, 0, 37, 146, 30, 47),
         'plate': ramp(panel, steel), 'platetop': ramp(pan, steel), 'icicle': ic((160, 48, 176, 72), 'ice'),
         'web': web(64), 'flowers': flower_heads(), 'water': ramp(ROCK.crop((352, 48, 368, 80)), ['#0d3a44', '#1a6a70', '#4fb0a8', '#c8fff0']),
