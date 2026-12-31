@@ -27,7 +27,7 @@ bun start
 | F | Lamp on or off |
 | R | Use water ice as air |
 | Q | Scanner, once you own one |
-| M, Tab | Map, cargo |
+| M, Tab | Map, inventory |
 | H | Rescue rope: brings you home without the cargo |
 | Esc | Pause, sound, gamepad controls |
 

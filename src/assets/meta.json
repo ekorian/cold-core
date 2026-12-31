@@ -29,6 +29,20 @@
   "Lead",
   "Cargo pod"
  ],
+ "gear": [
+  "flare",
+  "rivet",
+  "arc",
+  "drill",
+  "hull",
+  "oxygen",
+  "battery",
+  "cargo",
+  "lamp",
+  "jets",
+  "scanner",
+  "rebreather"
+ ],
  "machine": {
   "w": 100,
   "h": 92,

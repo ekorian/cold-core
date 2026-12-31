@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'bun:test';
-import { BATTERY, CAMP_REPAIR, CRUSH, FOES, HULL, ID, ITEMS, OXYGEN, REBREATHER, SHIP_X, SILK, UPGRADES, W, WEAPONS, ZONES } from '../src/data.ts';
+import { BATTERY, CAMP_REPAIR, CRUSH, FOES, HULL, ID, ITEMS, OXYGEN, REBREATHER, SHIP_X, SILK, START, UPGRADES, W, WEAPONS, ZONES } from '../src/data.ts';
 import { Game, idle, newProgress, type Ev, type Input } from '../src/sim.ts';
 import { AIR, BRINE, DEAD, makeWorld, ORE, ROCK, World } from '../src/world.ts';
 import { Bot } from './bot.ts';
@@ -39,6 +39,7 @@ test('worlds: enough air parts above Dead Air, a sealed gate, sensible ore', () 
 
 test('data: art and numbers agree', () => {
   assert.deepEqual(ITEMS.map((i) => i.name), meta.items);
+  for (const k of [...Object.keys(WEAPONS), ...Object.keys(START), 'rebreather']) assert.ok(meta.gear.includes(k), `no picture for ${k}`);
   for (const [n] of [...REBREATHER, ...CAMP_REPAIR]) assert.ok(ID[n] !== undefined);
   for (const [n] of REBREATHER) assert.ok(ITEMS[ID[n]].zones.every((z) => z < 2), n + ' must be found above Dead Air');
   for (const u of UPGRADES) assert.ok(u.level === 1 || UPGRADES.some((q) => q.part === u.part && q.level === u.level - 1) || u.level === 2);

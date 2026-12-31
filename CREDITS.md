@@ -14,9 +14,9 @@ Every art pack below is marked CC0 on its OpenGameArt page (checked on 30 Decemb
 | [Cave Tileset](https://opengameart.org/content/cave-tileset-4) | GrafxKid | The old mine in the Frost Field |
 | [Platshrooms](https://opengameart.org/content/platshrooms) | surt | Garden mushrooms |
 | [Gnomes](https://opengameart.org/content/gnomes) | AntumDeluge | The gnomes |
-| [496 RPG icons](https://opengameart.org/content/496-pixel-art-icons-for-medievalfantasy-rpg) | 7Soul1 | Most ores |
+| [496 RPG icons](https://opengameart.org/content/496-pixel-art-icons-for-medievalfantasy-rpg) | 7Soul1 | Most ores, the weapons, most machine parts |
 | [CC0 Mineral Icons](https://opengameart.org/content/cc0-mineral-icons) | collected by AntumDeluge | Lithium and spring steel |
-| [Minery icons](https://opengameart.org/content/minery-icons) | thekingphoenix | The miner's helmet |
+| [Minery icons](https://opengameart.org/content/minery-icons) | thekingphoenix | The miner's helmet, the drill, lamp and cargo pictures |
 | [Cyberpunk Portraits](https://opengameart.org/content/cyberpunk-portraits) | Hyptosis | Dr. Okonjo |
 
 The cabin, the drill, the spider legs, the webs and the flowers were drawn in code for this game, and the packs were recoloured.

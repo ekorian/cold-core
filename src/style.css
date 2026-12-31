@@ -36,8 +36,8 @@ b, h1, h2, h3 { font-family: var(--pix); font-weight: 400; letter-spacing: .02em
 #boss i { display: block; height: 14px; background: var(--deep); border: 2px solid #070c18; box-shadow: 0 0 0 1px var(--line); }
 #boss s { display: block; height: 100%; background: #c86cf0; transform-origin: left; }
 #guns { position: absolute; left: 18px; bottom: 16px; display: flex; gap: 8px; font-size: 19px; line-height: 1; }
-#guns > div { background: rgba(10,17,29,.72); padding: 7px 11px; }
-#guns kbd { color: var(--gold); font: inherit; margin-right: 6px; }
+#guns > div { background: rgba(10,17,29,.72); padding: 5px 11px; display: flex; align-items: center; gap: 8px; min-height: 42px; }
+#guns kbd { color: var(--gold); font: inherit; }
 @keyframes arrive { from { transform: translateX(-40px); opacity: 0; } }
 @keyframes pop { 50% { filter: brightness(1.8); } }
 
@@ -79,6 +79,17 @@ b, h1, h2, h3 { font-family: var(--pix); font-weight: 400; letter-spacing: .02em
 .row .n { font: 22px/1 var(--pix); text-align: right; min-width: 64px; }
 .row .act { display: flex; gap: 6px; }
 .item { width: 32px; height: 32px; image-rendering: pixelated; }
+canvas.item.big { width: 64px; height: 64px; justify-self: start; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
+.slot { position: relative; height: 68px; display: grid; place-items: center; background: var(--deep); box-shadow: inset 0 0 0 2px var(--line); }
+.slot .item { width: 48px; height: 48px; }
+.slot em { position: absolute; right: 7px; bottom: 4px; font: 21px/1 var(--pix); text-shadow: 2px 2px 0 #070c18; }
+button.slot:hover { background: var(--raise); }
+.slot[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--gold); }
+.about { min-height: 58px; margin-top: 10px; display: grid; align-items: center; }
+.card.gun { grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+.gear { display: flex; flex-wrap: wrap; gap: 8px; }
+.gear > div { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; background: var(--raise); font: 21px/1 var(--pix); }
 .empty { padding: 44px 10px; text-align: center; color: var(--mute); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 10px; }
 .card { background: var(--raise); padding: 12px; display: grid; gap: 6px; align-content: start; box-shadow: inset 0 0 0 2px transparent; }
@@ -119,6 +130,7 @@ button.card:hover:not(:disabled) { background: #22344f; }
 .printed .no { font: 130px/.8 var(--pix); color: var(--gold); }
 .printed p { font-size: 18px; }
 
+@media (max-width: 1080px) { #guns { bottom: 118px; } }
 @media (max-width: 760px) {
   #goal { top: auto; bottom: 64px; max-width: 92vw; font-size: 18px; }
   .row { grid-template-columns: 34px 1fr auto; }

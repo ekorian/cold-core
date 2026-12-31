@@ -172,6 +172,25 @@ def items():
     meta['items'] = [n for n, _, _ in ITEMS]
 
 
+def gear():
+    """Weapons, machine parts and tools, 32x32 each. Names match WEAPONS and Part in src/data.ts."""
+    rpg = lambda n: load('rpg-icons/' + n + '.png').crop((1, 1, 33, 33))
+    mine = lambda x, y: load('minery-icons/Mineria.png').crop((x * 32, y * 32, x * 32 + 32, y * 32 + 32))
+    G = {
+        'flare': ramp(rpg('W_Gun001'), ['#1a0a0c', '#7a2418', '#d8562e', '#ffa04a', '#fff0b8']),
+        'rivet': rpg('I_Cannon01'),
+        'arc': ramp(rpg('I_Cannon03'), ['#0a1430', '#2a4a9c', '#5aa8f0', '#b8f0ff', '#ffffff']),
+        'drill': mine(1, 1), 'hull': rpg('E_Metal04'), 'oxygen': rpg('P_Blue06'), 'battery': rpg('S_Thunder01'), 'cargo': mine(1, 4),
+        'lamp': mine(0, 0), 'jets': rpg('S_Fire03'), 'scanner': rpg('I_Telescope'),
+        'rebreather': ramp(rpg('C_Elm04'), ['#1c0f08', '#6b3a14', '#c8862e', '#ffd27a', '#fff6d8']),
+    }
+    sheet = Image.new('RGBA', (32 * len(G), 32))
+    for i, a in enumerate(G.values()):
+        sheet.alpha_composite(a, (i * 32, 0))
+    save(sheet, 'gear')
+    meta['gear'] = list(G)
+
+
 # ---- the machine, drawn without its drill so the drill can point any way
 CW, CH = 100, 92
 WX, WY, WW, WH = 57, CH - 50, 19, 16
@@ -483,7 +502,7 @@ def scenery():
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     random.seed(1)
-    for step in (tiles, items, machines, people, sprites, portraits, scenery):
+    for step in (tiles, items, gear, machines, people, sprites, portraits, scenery):
         step()
     json.dump(meta, open(OUT + 'meta.json', 'w'), indent=1)
     print('built', len(os.listdir(OUT)), 'files,', sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) // 1024, 'KB')
