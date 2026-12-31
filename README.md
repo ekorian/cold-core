@@ -62,3 +62,7 @@ Planned after this: the Bloom, Hull Nine, the Red Decks, the Memory Stacks and t
 ## Credits
 
 The pictures come from free CC0 packs, listed in [CREDITS.md](CREDITS.md). Thank you to everyone who made them.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The art packs stay CC0 and the fonts stay under the SIL Open Font License.
