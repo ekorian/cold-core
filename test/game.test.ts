@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'bun:test';
 import { BATTERY, CAMP_REPAIR, CRUSH, FOES, HULL, ID, ITEMS, OXYGEN, REBREATHER, SHIP_X, SILK, UPGRADES, W, WEAPONS, ZONES } from '../src/data.ts';
 import { Game, idle, newProgress, type Ev, type Input } from '../src/sim.ts';
 import { AIR, BRINE, DEAD, makeWorld, ORE, ROCK, World } from '../src/world.ts';

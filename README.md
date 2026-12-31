@@ -6,14 +6,14 @@ This is the first playable version: the first 1,400 metres, about one to two hou
 
 ## Play
 
-You need [Node.js](https://nodejs.org) 22.18 or newer.
+You need [Bun](https://bun.sh) 1.4 or newer.
 
 ```bash
-npm install
-npm start
+bun install
+bun start
 ```
 
-`npm run build` makes `dist/cold-core.html`. It is the whole game in one file, and it opens with a double click.
+`bun run build` makes `dist/cold-core.html`. It is the whole game in one file, and it opens with a double click.
 
 ## Controls
 
@@ -57,7 +57,7 @@ Planned after this: the Bloom, Hull Nine, the Red Decks, the Memory Stacks and t
 | `src/audio.ts` | Sounds, all made in code |
 | `tools/build_art.py` | Turns the packs in `art/packs` into `src/assets` |
 
-`npm run check` checks the types and runs the tests. One of them is a scripted player that has to finish the game in six different worlds. `npm run art` rebuilds the pictures and needs Python 3 with Pillow.
+`bun run check` checks the types and runs the tests. One of them is a scripted player that has to finish the game in six different worlds. `bun run art` rebuilds the pictures and needs Python 3 with Pillow.
 
 ## Credits
 

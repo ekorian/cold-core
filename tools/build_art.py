@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the game's sprite sheets in src/assets from the CC0 packs in art/packs.
 
-Run with:  npm run art      (needs Python 3 and Pillow)
+Run with:  bun run art      (needs Python 3 and Pillow)
 """
 import colorsys, json, math, os, random
 from PIL import Image, ImageChops, ImageDraw
