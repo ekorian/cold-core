@@ -1,0 +1,367 @@
+import { driver, IMG, machine, META, MH, MW } from './art.ts';
+import {
+  CAMP_REPAIR, DRIVERS, FOES, GAUGES, GIFT, H, ID, ITEMS, MACHINES, MOODS, PER_SLOT, REBREATHER, SHIP_X, SILK, START, UPGRADES, W, WEAPONS, ZONES,
+  type DriverId, type Gauge, type MachineId, type Part, type WeaponId,
+} from './data.ts';
+import type { Controls } from './input.ts';
+import type { Game } from './sim.ts';
+import type { Sound } from './audio.ts';
+import { AMBROSE, BERTHA, NAMES, OKONJO, PRINTED, RADIO, THE_END, type Face } from './story.ts';
+import { AIR, BRINE, DEAD } from './world.ts';
+
+const $ = (q: string) => document.querySelector(q) as HTMLElement;
+type Kid = Node | string | null | false | undefined;
+function el(tag: string, attrs: Record<string, unknown> = {}, ...kids: Kid[]): HTMLElement {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'on') e.addEventListener('click', v as () => void);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, String(v));
+  }
+  e.append(...kids.filter((k): k is Node | string => !!k || k === ''));
+  return e;
+}
+const num = (n: number) => n.toLocaleString('en-US');
+const btn = (text: string, on: () => void, o: { go?: boolean; off?: boolean } = {}) => el('button', { class: 'btn' + (o.go ? ' go' : ''), type: 'button', disabled: o.off, on }, text);
+const face = (f: Face) => el('div', { class: 'face', style: `background-image:url(${IMG.portraits.src});background-position:${(META.portraits.indexOf(f) / (META.portraits.length - 1)) * 100}% 0`, role: 'img', 'aria-label': NAMES[f] });
+function itemIcon(id: number) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32; c.className = 'item';
+  c.getContext('2d')!.drawImage(IMG.items, id * 40 + 4, 40, 32, 32, 0, 0, 32, 32);
+  return c;
+}
+const PARTS: Record<Part, string> = { drill: 'Drill', hull: 'Hull', oxygen: 'Oxygen', battery: 'Battery', cargo: 'Cargo', lamp: 'Lamp', jets: 'Jets', scanner: 'Scanner' };
+
+interface Say { who: Face; text: string; opts: { label: string; off?: boolean; go?: () => void; main?: boolean }[] }
+
+export class UI {
+  game!: Game;
+  open: null | 'title' | 'ship' | 'talk' | 'map' | 'pause' | 'printed' | 'cargo' = null;
+  private tab = 'sell';
+  private wait: { who: Face | null; text: string }[] = [];
+  private toastFree = 0;
+  private bars = new Map<Gauge, HTMLElement>();
+  private idleLine = 0;
+  private escape: () => void = () => {};
+  onNew: (seed: number) => void = () => {};
+  onContinue: () => void = () => {};
+  onSave: () => void = () => {};
+  private readonly keys: Controls;
+  private readonly sound: Sound;
+
+  constructor(keys: Controls, sound: Sound) { this.keys = keys; this.sound = sound; }
+
+  attach(g: Game) {
+    this.game = g;
+    this.bars.clear();
+    this.wait = [];
+    for (const q of ['#bars', '#info', '#guns', '#toasts']) $(q).replaceChildren();
+    this.last = {};
+    $('#hud').hidden = false;
+  }
+
+  private show(kind: NonNullable<UI['open']>, cls: string, box: HTMLElement, escape: () => void) {
+    this.open = kind;
+    this.escape = escape;
+    const p = $('#panel');
+    p.className = cls;
+    p.replaceChildren(box);
+    p.hidden = false;
+    this.keys.clear();
+    (box.querySelector('[data-focus], .btn.go:not(:disabled)') as HTMLElement ?? box.querySelector('button:not(:disabled)') as HTMLElement)?.focus({ preventScroll: true });
+  }
+  close() { this.open = null; $('#panel').hidden = true; $('#panel').replaceChildren(); (document.activeElement as HTMLElement | null)?.blur?.(); }
+  back() { this.escape(); }
+
+  // ---- gauges
+  private last: Record<string, string> = {};
+  private put(key: string, value: string, set: (v: string) => void) { if (this.last[key] !== value) { this.last[key] = value; set(value); } }
+
+  hud(gps: string) {
+    const g = this.game, p = g.p, home = g.home;
+    const bar = (k: Gauge, c: string, share: number, text: string, mark: number | null, low: boolean) => {
+      if (!g.has(k)) return;
+      let e = this.bars.get(k);
+      if (!e) {
+        e = el('div', { class: 'bar new', style: `--c:${c}` }, el('span', {}, el('em', { style: 'font-style:normal' }, GAUGES[k].name), el('em', { style: 'font-style:normal' })), el('div', { class: 't' }, el('div', { class: 'f' }), mark === null ? null : el('div', { class: 'm', title: 'What the way home costs' })));
+        this.bars.set(k, e);
+        $('#bars').append(e);
+      }
+      const q = e;
+      this.put(k + 't', text, (v) => { q.querySelectorAll('em')[1].textContent = v; });
+      this.put(k + 'f', share.toFixed(3), (v) => { (q.querySelector('.f') as HTMLElement).style.transform = `scaleX(${v})`; });
+      this.put(k + 'l', String(low), () => q.classList.toggle('low', low));
+      if (mark !== null) this.put(k + 'm', (mark * 100).toFixed(1), (v) => { (q.querySelector('.m') as HTMLElement).style.left = v + '%'; (q.querySelector('.m') as HTMLElement).hidden = mark < 0.02; });
+    };
+    const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    bar('power', '#ffd84a', p.power / g.maxPower, String(Math.ceil(p.power)), home.power, p.power / g.maxPower < home.power + 0.05 && p.y > 5);
+    bar('oxygen', '#7fd4f4', p.oxygen / g.maxOxygen, p.oxygen > 0 ? mmss(p.oxygen) : `${Math.max(0, Math.ceil(15 - g.gasp))} s left`, home.oxygen, p.oxygen / g.maxOxygen < home.oxygen + 0.05 && p.y > 5);
+    if (g.has('heat')) {
+      const out = p.mood === 'warm' ? -12 : ZONES[g.zone].temp, hull = p.y < 1 ? 14 : p.power > 0 ? 14 : Math.round(14 + (out - 14) * Math.min(1, g.freeze / 12));
+      bar('heat', '#ff9a5a', (hull + 80) / 110, `${String(hull).replace('-', '−')}°, outside ${String(p.y < 1 ? -70 : out).replace('-', '−')}°`, null, hull < -20);
+    }
+    if (g.has('hull')) {
+      let e = this.bars.get('hull');
+      if (!e) { e = el('div', { class: 'bar new' }, el('span', {}, GAUGES.hull.name), el('div', { class: 'pips' })); this.bars.set('hull', e); $('#bars').append(e); }
+      const q = e;
+      this.put('hull', p.hull + '/' + g.maxHull, () => { q.lastElementChild!.replaceChildren(...Array.from({ length: g.maxHull }, (_, i) => el('i', { class: i < p.hull ? 'on' : '' }))); q.classList.toggle('low', p.hull === 1); });
+    }
+    const info = $('#info'), row = (k: string, cls: string, v: string) => this.put('i' + k, v, () => { let e = info.querySelector(`[data-k=${k}]`); if (!e) { e = el('div', { class: cls, 'data-k': k, style: `order:${['depth', 'zone', 'cr', 'cargo'].indexOf(k)}` }); info.append(e); } e.textContent = v; });
+    if (g.has('depth')) { row('depth', 'big', `${num(g.depth)} m`); row('zone', 'zone', p.y < 1 ? 'The surface' : g.inGate() ? 'Dead Air' : ZONES[g.zone].name); }
+    if (g.has('credits')) row('cr', 'cr', `${num(p.credits)} credits`);
+    if (g.has('cargo')) row('cargo', g.usedSlots >= g.maxSlots ? 'cr' : '', `Cargo ${g.usedSlots} of ${g.maxSlots}`);
+    this.put('goal', gps, (v) => { $('#goal').textContent = v; });
+    if (g.has('weapons')) this.put('guns', p.slots.join() + this.keys.pad, () => $('#guns').replaceChildren(...p.slots.map((s, i) => el('div', {}, el('kbd', {}, this.keys.pad ? ['RT', 'LT'][i] : ['Left click', 'Right click'][i]), s ? WEAPONS[s].name : 'Empty'))));
+    const b = g.foes.find((f) => f.kind === 'bertha');
+    $('#boss').hidden = !g.fight || !b;
+    if (g.fight && b) $('#boss s').style.transform = `scaleX(${Math.max(0, b.hp / FOES.bertha.hp)})`;
+  }
+
+  // ---- radio
+  say(who: Face | null, text: string) { if (this.wait.length < 5) this.wait.push({ who, text }); }
+  radio(key: string) { if (RADIO[key]) this.say('iris', RADIO[key]); }
+  gauge(g: Gauge) { this.say('iris', GAUGES[g].line); }
+  tick(dt: number) {
+    this.toastFree -= dt;
+    if (!this.wait.length || this.toastFree > 0) return;
+    const t = this.wait.shift()!, e = el('div', { class: 'toast' + (t.who ? '' : ' note') }, t.who && face(t.who), el('div', {}, t.who && el('b', {}, NAMES[t.who]), t.text));
+    const time = 2.2 + t.text.length * 0.045;
+    this.toastFree = this.wait.length ? time * 0.75 : 1.2;
+    const box = $('#toasts');
+    while (box.children.length > 1) box.firstChild!.remove();
+    box.append(e);
+    setTimeout(() => e.remove(), time * 1000);
+  }
+
+  // ---- conversations
+  talk(s: Say) {
+    const leave = s.opts.find((o) => !o.go) ?? s.opts[s.opts.length - 1];
+    const pick = (o: Say['opts'][number]) => { if (o.go) o.go(); else this.close(); };
+    this.show('talk', 'low', el('div', { class: 'box talk', role: 'dialog', 'aria-label': NAMES[s.who] }, face(s.who), el('div', {}, el('b', {}, NAMES[s.who]), el('p', {}, s.text)),
+      el('div', { class: 'opts' }, ...s.opts.map((o, i) => btn(o.label, () => pick(o), { go: o.main ?? (i === 0 && !o.off), off: o.off })))), () => pick(leave));
+  }
+
+  ambrose() {
+    const g = this.game, p = g.p, first = !p.said.includes('ambrose');
+    const again = (text: string): void => {
+      const li = ID['Lithium'], bug = ID['Frozen bug'], ripe = p.plants.some((q) => q.trip <= p.trips), full = p.plants.length >= 3;
+      const opts: (Say['opts'][number] | false | 0 | undefined)[] = [
+        { label: p.tea === p.trips ? 'Tea (one pot per trip)' : 'Have some tea: fills your oxygen', off: p.tea === p.trips, go: () => { g.tea(); this.sound.coins(); again('It is mostly air. That is why it goes straight to your head. Take the pot with you, the flower in it matches my hat.'); } },
+        { label: 'What does your hat say?', main: false, go: () => again(p.record < 200 ? 'It says nothing yet. It has only just met you.' : MOODS[p.mood].line) },
+        ripe && { label: 'Pick what has grown', main: false, go: () => { this.sound.coins(); again(g.harvest().join(' ') || 'It is ready, but your cargo is full.'); } },
+        p.cargo[li] && { label: 'Plant lithium', main: false, off: full, go: () => { g.plant(li); again('A battery metal. It will come up bright. Give it two trips.'); } },
+        p.cargo[bug] && { label: 'Plant a frozen bug', main: false, off: full, go: () => { g.plant(bug); again('Head end down. No, the other end. Two trips, and be polite when it comes up.'); } },
+        { label: 'Goodbye', main: false },
+      ];
+      this.talk({ who: 'ambrose', text, opts: opts.filter((o) => !!o) });
+    };
+    if (first) {
+      p.said.push('ambrose');
+      const [a, b, c] = AMBROSE.first;
+      this.talk({ who: 'ambrose', text: `Ah. Number ${p.copy}. ${a}`, opts: [{ label: 'How do you know my number?', go: () => this.talk({ who: 'ambrose', text: b, opts: [{ label: 'What is this place?', go: () => { again(c); this.radio('flower'); } }] }) }] });
+    } else again(AMBROSE.idle[this.idleLine++ % AMBROSE.idle.length]);
+  }
+
+  bertha(first = false) {
+    const g = this.game, p = g.p, bug = ID['Frozen bug'], have = p.cargo[bug] ?? 0;
+    if (p.bertha === 'friend') {
+      this.talk({ who: 'bertha', text: BERTHA.idle, opts: [
+        ...(p.drivers.includes('weaver') ? [] : [{ label: `Give ${SILK} frozen bugs (you have ${have})`, off: have < SILK, go: () => { g.gift(SILK); this.talk({ who: 'bertha', text: BERTHA.silk, opts: [{ label: 'Thank you' }] }); } }]),
+        { label: 'Goodbye', main: have < SILK },
+      ] });
+      return;
+    }
+    this.talk({ who: 'bertha', text: first ? BERTHA.first : 'You again. Did you bring anything, or only the noise?', opts: [
+      { label: `Give ${GIFT} frozen bugs (you have ${have})`, off: have < GIFT, go: () => { g.gift(GIFT); this.talk({ who: 'bertha', text: BERTHA.friend, opts: [{ label: 'Thank you' }] }); } },
+      { label: 'Say sorry and leave her alone', main: have < GIFT },
+      { label: 'Fight her', main: false, go: () => { this.close(); g.startFight(); this.say(null, 'Move away when she jumps. She rests after every landing.'); } },
+    ] });
+  }
+  berthaBeaten() { this.talk({ who: 'bertha', text: BERTHA.beaten, opts: [{ label: 'You fight well too' }] }); }
+
+  camp() {
+    const g = this.game, p = g.p;
+    if (!p.camp) {
+      const need = CAMP_REPAIR.map(([n, k]) => `${k} ${n.toLowerCase()} (${Math.min(k, p.cargo[ID[n]] ?? 0)} on board)`).join(' and ');
+      this.talk({ who: 'iris', text: `Camp Tallow. The dome has one hole and no power. With ${need} I can talk you through it. You would get air, charge and a lift to the ship.`, opts: [
+        { label: 'Repair the camp', off: !g.need(CAMP_REPAIR, p.cargo), go: () => { g.repairCamp(); this.sound.buy(); this.onSave(); this.talk({ who: 'iris', text: 'Lights on. Somebody left a note on the table: "Back soon, water the beans." It is dated 300 years ago. That will be a typing mistake.', opts: [{ label: 'Sit down for a moment' }] }); } },
+        { label: 'Not yet', main: !g.need(CAMP_REPAIR, p.cargo) },
+      ] });
+      return;
+    }
+    this.talk({ who: 'iris', text: p.soup ? 'You have had your soup. One bowl per trip, or the beans run out.' : 'Air, charge and hull are full again. There is bean soup on the stove.', opts: [
+      { label: 'Eat the soup: one extra hit for this trip', off: p.soup, go: () => { p.soup = true; g.rest(); this.camp(); } },
+      { label: 'Take the lift up to the ship', main: p.soup, go: () => { this.close(); g.lift(); this.onSave(); } },
+      { label: 'Keep digging', main: false },
+    ] });
+  }
+
+  theEnd() { this.talk({ who: 'iris', text: THE_END.replace('MOLE-42', `MOLE-${this.game.p.copy}`), opts: [{ label: 'Keep digging' }] }); }
+
+  printed(why: string) {
+    const p = this.game.p, reason = why === 'air' ? 'The air ran out, and you fell asleep.' : 'The hull gave up, and you fell asleep.';
+    this.show('printed', '', el('div', { class: 'box printed', role: 'dialog' }, el('p', { class: 'mute' }, `${reason} You wake up on the ship.`), el('div', { class: 'no' }, String(p.copy)), el('p', {}, '“' + PRINTED[(p.copy - 43) % PRINTED.length] + '”'),
+      el('p', { class: 'mute' }, 'You keep your money, your parts and your map. The cargo waits in the old digger. It is marked on the map.'), btn(`Be number ${p.copy}`, () => this.close(), { go: true })), () => this.close());
+  }
+
+  // ---- the ship
+  ship(tab = this.tab) {
+    this.tab = tab;
+    const g = this.game, p = g.p, body = el('div', { class: 'body', role: 'tabpanel' });
+    const tabs: [string, string][] = [['sell', 'Sell'], ['parts', 'Parts'], ['guns', 'Weapons'], ['build', 'Workshop'], ['garage', 'Garage'], ['crew', 'Crew']];
+    const page: Record<string, () => Kid[]> = { sell: () => this.sellPage(), parts: () => this.partsPage(), guns: () => this.gunsPage(), build: () => this.buildPage(), garage: () => this.garagePage(), crew: () => this.crewPage() };
+    body.append(...page[tab]().filter((k): k is Node | string => !!k));
+    const leave = () => { this.close(); this.onSave(); };
+    const old = $('#panel .body')?.scrollTop ?? 0, same = this.open === 'ship' && $('#panel')?.dataset.tab === tab;
+    this.show('ship', '', el('div', { class: 'box', role: 'dialog', 'aria-label': 'The Halcyon' },
+      el('header', {}, el('h2', {}, 'The Halcyon'), el('span', { class: 'mute' }, 'Charged, repaired and full of air'), g.has('credits') && el('span', { class: 'money' }, `${num(p.credits)} credits`)),
+      el('div', { class: 'tabs', role: 'tablist' }, ...tabs.map(([k, n]) => el('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), on: () => this.ship(k) }, n))), body,
+      el('footer', {}, el('p', {}, Object.keys(p.cargo).length ? `On board: ${Object.entries(p.cargo).map(([i, n]) => `${n} ${ITEMS[+i].name.toLowerCase()}`).join(', ')}` : ''),
+        Object.keys(p.cargo).length > 0 && btn('Unload', () => { g.unload(); this.ship(); }), p.camp && btn('Lift to Camp Tallow', () => { this.close(); g.lift(); this.onSave(); }), btn('Leave the ship', leave, { go: tab !== 'sell' || !Object.keys(p.store).length }))), leave);
+    $('#panel').dataset.tab = tab;
+    if (same) body.scrollTop = old;
+  }
+
+  private sellPage(): Kid[] {
+    const g = this.game, p = g.p, ids = Object.keys(p.store).map(Number).sort((a, b) => ITEMS[b].price - ITEMS[a].price);
+    if (!ids.length) return [el('div', { class: 'empty' }, 'Nothing to sell. The ground outside is full of it.')];
+    const sum = ids.reduce((a, i) => a + g.quote(i, g.sellable(i)), 0);
+    const done = (n: number) => { if (n) this.sound.coins(); this.ship(); };
+    return [
+      el('div', { style: 'display:flex;gap:14px;align-items:center;margin-bottom:12px;flex-wrap:wrap' }, btn(sum ? `Sell everything spare: ${num(sum)} credits` : 'Nothing spare to sell', () => done(g.sellAll()), { go: sum > 0, off: !sum }), el('span', { class: 'mute' }, 'Prices drop a little as you sell, then recover over three trips.')),
+      el('div', { class: 'rows' }, ...ids.map((i) => {
+        const n = p.store[i], keep = g.keep(i), full = ITEMS[i].price, now = g.price(i);
+        return el('div', { class: 'row' }, itemIcon(i), el('div', {}, el('b', {}, `${ITEMS[i].name} × ${n}`), el('br'), el('small', {}, keep ? `Keep ${Math.min(keep.n, n)} ${keep.why}` : ITEMS[i].use)),
+          el('div', { class: 'n' }, String(now), now < full * 0.98 ? el('small', {}, ` of ${full}`) : null),
+          el('div', { class: 'act' }, btn('Sell 1', () => done(g.sell(i, 1))), n >= 5 && btn('5', () => done(g.sell(i, 5))), btn('All', () => done(g.sell(i, n))), btn('Load 5', () => { g.loadUp(i, PER_SLOT); this.ship(); }, { off: g.usedSlots >= g.maxSlots })));
+      })),
+    ];
+  }
+
+  private partsPage(): Kid[] {
+    const g = this.game, p = g.p, next = UPGRADES.filter((u) => p.parts[u.part] === u.level - 1);
+    const card = (u: (typeof UPGRADES)[number]) => {
+      const open = g.reached(u.zone);
+      return el('div', { class: 'card' }, el('b', {}, `${PARTS[u.part]} ${u.level}`), el('small', {}, u.what), open ? btn(`${num(u.price)} credits`, () => { if (g.buy(u)) { this.sound.buy(); this.onSave(); this.ship(); } }, { go: g.canBuy(u), off: !g.canBuy(u) }) : el('small', { class: 'mute' }, `For sale once you reach ${ZONES[u.zone].name}`));
+    };
+    const fitted = (Object.keys(START) as Part[]).filter((k) => p.parts[k]).map((k) => `${PARTS[k]} ${p.parts[k]}`).join(', ');
+    return [el('div', { class: 'cards' }, ...next.sort((a, b) => a.zone - b.zone || a.price - b.price).map(card)), !next.length && el('p', {}, 'You own every part in this chapter.'), el('p', { class: 'mute', style: 'margin-top:16px' }, `Fitted now: ${fitted}`)];
+  }
+
+  private gunsPage(): Kid[] {
+    const g = this.game, p = g.p;
+    return [el('p', { class: 'mute', style: 'margin-bottom:12px' }, 'You can carry two. The drill also hurts anything you push it into.'), el('div', { class: 'cards' }, ...(Object.keys(WEAPONS) as WeaponId[]).map((k) => {
+      const q = WEAPONS[k], own = p.owned.includes(k), open = g.reached(q.zone);
+      return el('div', { class: 'card' }, el('b', {}, q.name), el('small', {}, q.what), el('small', {}, `Damage ${q.dmg}, ${q.power} power per shot`),
+        own ? el('div', { style: 'display:flex;gap:6px' }, ...([0, 1] as const).map((s) => btn(p.slots[s] === k ? (s ? 'On right' : 'On left') : s ? 'Right' : 'Left', () => { g.fit(k, s); this.ship(); }, { go: p.slots[s] === k })))
+          : open ? btn(`${num(q.price)} credits`, () => { if (g.buyWeapon(k)) { this.sound.buy(); this.onSave(); this.ship(); } }, { go: p.credits >= q.price, off: p.credits < q.price }) : el('small', {}, `For sale once you reach ${ZONES[q.zone].name}`));
+    }))];
+  }
+
+  private need(list: [string, number][], bag: Record<number, number>) {
+    return el('div', { class: 'need' }, ...list.map(([n, k]) => el('span', { class: (bag[ID[n]] ?? 0) >= k ? 'ok' : '' }, itemIcon(ID[n]), `${Math.min(k, bag[ID[n]] ?? 0)} of ${k} ${n.toLowerCase()}`)));
+  }
+  private buildPage(): Kid[] {
+    const g = this.game, p = g.p;
+    return [
+      el('h3', { class: 'sect' }, 'Rebreather'), el('p', {}, 'Lets you and the drill work inside Dead Air, the orange layer around 700 m. Built once, yours for ever.'),
+      p.rebreather ? el('p', { class: 'ok', style: 'margin:8px 0' }, 'Built and fitted') : el('div', {}, this.need(REBREATHER, p.store), btn('Build the Rebreather', () => { if (g.buildRebreather()) { this.sound.buy(); this.onSave(); this.ship(); } }, { go: true, off: !g.need(REBREATHER) })),
+      p.rebreather && !p.camp && el('div', {}, el('h3', { class: 'sect' }, 'Parts for Camp Tallow'), el('p', {}, 'The camp is just below Dead Air. These have to travel in your cargo hold.'), this.need(CAMP_REPAIR, p.store), btn('Load the parts', () => { for (const [n, k] of CAMP_REPAIR) g.loadUp(ID[n], Math.max(0, k - (p.cargo[ID[n]] ?? 0))); this.ship(); }, { off: !g.need(CAMP_REPAIR) })),
+      p.bertha === 'new' && p.said.includes('z1') && el('div', {}, el('h3', { class: 'sect' }, 'A gift'), el('p', { class: 'mute' }, 'Dr. Okonjo suggests bringing frozen bugs to whoever makes the big webs. Load them from the Sell page.')),
+    ];
+  }
+
+  private garagePage(): Kid[] {
+    const g = this.game, p = g.p, L = p.look;
+    const pic = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, k = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.style.width = w * k + 'px'; draw(c.getContext('2d')!); return c; };
+    const card = (own: boolean, on: boolean, c: HTMLCanvasElement, d: { name: string; what: string; trade: string; how: string }, wear: () => void) => el('button', { class: 'card' + (own ? '' : ' locked'), type: 'button', disabled: !own, 'aria-pressed': String(on), on: () => { wear(); this.sound.event({ e: 'click' }); this.ship(); } }, c, el('b', {}, own ? d.name : 'Not found yet'), el('small', {}, own ? d.what : d.how), own && el('small', { style: 'color:var(--ice)' }, d.trade));
+    return [
+      el('h3', { class: 'sect' }, 'Machine'),
+      el('div', { class: 'cards' }, ...(Object.keys(MACHINES) as MachineId[]).map((m) => card(p.machines.includes(m), L.m === m, pic(130, MH, (c) => { machine(c, { ...L, m }, 0, { x: 88, y: MH - 27, down: false, turn: 0 }); }, 1.4), MACHINES[m], () => g.wear({ m })))),
+      el('h3', { class: 'sect' }, 'Paint'),
+      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, ...[0, 1, 2].map((v) => el('button', { class: 'card', type: 'button', 'aria-pressed': String(L.v === v), 'aria-label': `Paint ${v + 1}`, on: () => { g.wear({ v }); this.ship(); } }, pic(MW, 64, (c) => { c.translate(0, -28); machine(c, { ...L, v }, 0, null); })))),
+      el('h3', { class: 'sect' }, 'Driver'),
+      el('div', { class: 'cards' }, ...(Object.keys(DRIVERS) as DriverId[]).map((d) => card(p.drivers.includes(d), L.d === d, pic(64, 58, (c) => { driver(c, d, 0); }, 2), DRIVERS[d], () => g.wear({ d })))),
+    ];
+  }
+
+  private crewPage(): Kid[] {
+    const p = this.game.p, o = OKONJO.filter((q) => p.record >= q.at && (q.at !== 640 || p.said.includes('ambrose'))).pop()!;
+    const line = (f: Face, text: string) => el('div', { style: 'display:flex;gap:16px;align-items:flex-start;margin-bottom:22px' }, el('div', { style: 'flex:none' }, Object.assign(face(f), { style: face(f).getAttribute('style') + ';width:96px;height:96px;background-size:auto 96px' })), el('div', {}, el('b', { style: 'font-size:26px;color:var(--ice)' }, NAMES[f]), el('p', { style: 'font-size:18px;max-width:56ch' }, text)));
+    const iris = p.copy > 44 ? `The number on your door says ${p.copy}. I would not worry about it. I do, but that is my job.` : p.camp ? 'I found the crew list of Camp Tallow. Your name is on it. It is a common name.' : p.said.includes('ambrose') ? 'You met somebody in a garden. There is no garden on my plans. There is no "on" on my plans, below 200 metres.' : 'Nine hundred people are asleep behind me. I read them the depth numbers at night. They like the big ones.';
+    return [line('iris', iris), line('okonjo', o.text), el('p', { class: 'mute' }, `Deepest so far: ${num(p.record)} m. Trips: ${p.trips}. Pieces sold: ${num(p.sold)}. Copies used: ${p.copy - 41}.`)];
+  }
+
+  // ---- cargo, map, menus
+  cargo() {
+    const g = this.game, p = g.p, ids = Object.keys(p.cargo).map(Number);
+    this.show('cargo', '', el('div', { class: 'box', style: 'width:min(560px,100%)', role: 'dialog', 'aria-label': 'Cargo' }, el('header', {}, el('h2', {}, 'Cargo'), el('span', { class: 'money' }, `${g.usedSlots} of ${g.maxSlots} slots`)),
+      el('div', { class: 'body' }, ids.length ? el('div', { class: 'rows' }, ...ids.map((i) => el('div', { class: 'row', style: 'grid-template-columns:40px 1fr auto' }, itemIcon(i), el('div', {}, el('b', {}, `${ITEMS[i].name} × ${p.cargo[i]}`), el('br'), el('small', {}, ITEMS[i].use)), btn('Drop', () => { delete p.cargo[i]; this.cargo(); })))) : el('div', { class: 'empty' }, 'Empty. Drill into anything that glitters.')),
+      el('footer', {}, el('p', {}, 'Five of the same ore share one slot.'), btn('Close', () => this.close(), { go: true }))), () => this.close());
+  }
+
+  map() {
+    const g = this.game, p = g.p, w = g.world, low = Math.min(H - 1, Math.max(150, p.record + 40)), k = 2, c = document.createElement('canvas');
+    const x0 = Math.max(0, Math.min(W - 260, Math.floor(p.x) - 130)), vw = 260;
+    c.id = 'map'; c.width = vw; c.height = low;
+    const q = c.getContext('2d')!, im = q.createImageData(vw, low), d = im.data;
+    const col = [[46, 62, 84], [26, 66, 128], [22, 72, 74]], open = [[176, 202, 222], [126, 190, 240], [130, 206, 176]];
+    for (let y = 0; y < low; y++) for (let x = 0; x < vw; x++) {
+      const X = x + x0, i = (y * vw + x) * 4;
+      if (!g.explored[(y >> 2) * (W / 4) + (X >> 2)]) continue;
+      const t = w.get(X, y), z = w.zone(X, y), v = t === AIR ? open[z] : t === BRINE ? [60, 150, 150] : t === DEAD ? [214, 130, 30] : col[z];
+      d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; d[i + 3] = 255;
+    }
+    q.putImageData(im, 0, 0);
+    const dot = (x: number, y: number, color: string, s = 5) => { q.fillStyle = '#05080f'; q.fillRect(x - x0 - s / 2 - 1, y - s / 2 - 1, s + 2, s + 2); q.fillStyle = color; q.fillRect(x - x0 - s / 2, y - s / 2, s, s); };
+    const R = w.rooms, seen = (r: { x: number; y: number; w: number }) => g.explored[(r.y >> 2) * (W / 4) + ((r.x + r.w / 2) >> 2)];
+    const legend: [string, string][] = [['#ffd84a', 'You'], ['#ffffff', 'The ship']];
+    dot(SHIP_X, 3, '#ffffff', 6);
+    if (seen(R.garden)) { dot(R.garden.x + 6, R.garden.y + 3, '#8fdc8a', 6); legend.push(['#8fdc8a', 'Ambrose']); }
+    if (seen(R.bertha)) { dot(R.bertha.x + 14, R.bertha.y + 5, '#c86cf0', 6); legend.push(['#c86cf0', 'Bertha']); }
+    if (seen(R.camp)) { dot(R.camp.x + 6, R.camp.y + 3, '#ffb04a', 6); legend.push(['#ffb04a', 'Camp Tallow']); }
+    const full = p.wrecks.filter((s) => Object.keys(s.bag).length);
+    for (const s of p.wrecks) dot(s.x, s.y, full.includes(s) ? '#ff7a62' : '#7389a2');
+    if (full.length) legend.push(['#ff7a62', 'Your old digger, with cargo']);
+    dot(p.x, Math.max(2, p.y - 1), '#ffd84a', 6);
+    c.style.width = vw * k + 'px';
+    const body = el('div', { class: 'body', tabindex: 0, 'data-focus': '', 'aria-label': 'Map' }, c);
+    this.show('map', '', el('div', { class: 'box', style: 'width:min(640px,100%);height:92vh', role: 'dialog', 'aria-label': 'Map' }, el('header', {}, el('h2', {}, 'Map'), el('span', { class: 'mute' }, `Deepest: ${num(p.record)} m`)), body,
+      el('footer', {}, el('div', { class: 'legend', style: 'margin-right:auto' }, ...legend.map(([a, b]) => el('span', { style: `--c:${a}` }, b))), btn('Close', () => this.close(), { go: true }))), () => this.close());
+    body.scrollTop = p.y * (c.clientWidth / vw) - body.clientHeight / 2;
+  }
+
+  private help() {
+    const k = (c: string) => this.keys.key(c), rows: [string, string][] = [
+      [`${k('KeyA')}  ${k('KeyD')}`, 'Drive, and drill sideways'], [k('KeyS'), 'Drill down'], [`${k('KeyW')} or space`, 'Jets'], ['Mouse', 'Aim, left and right click to fire'], [k('KeyE'), 'Talk, open'], [k('KeyF'), 'Lamp on or off'], [k('KeyR'), 'Use water ice as air'],
+      [k('KeyQ'), 'Scanner'], [k('KeyM'), 'Map'], ['Tab', 'Cargo'], [k('KeyH'), 'Rescue rope: home, without cargo'], ['Esc', 'Pause']];
+    return el('div', { class: 'keys' }, ...rows.flatMap(([a, b]) => [el('kbd', {}, a), el('span', {}, b)]));
+  }
+
+  pause() {
+    const pads = 'Stick to move, A for jets, triggers to fire, X to talk, Y for the lamp, LB scanner, RB air, View for the map, press the left stick for cargo.';
+    const mute = () => { this.sound.mute(!this.sound.muted); try { localStorage.setItem('cold-core-mute', this.sound.muted ? '1' : ''); } catch { /* storage is off */ } this.pause(); };
+    this.show('pause', '', el('div', { class: 'box', style: 'width:min(820px,100%)', role: 'dialog', 'aria-label': 'Pause' }, el('header', {}, el('h2', {}, 'Paused'), el('span', { class: 'mute' }, `World ${this.game.p.seed}`)),
+      el('div', { class: 'body two' }, el('div', {}, el('h3', { class: 'sect' }, 'Keyboard and mouse'), this.help()), el('div', {}, el('h3', { class: 'sect' }, 'Gamepad'), el('p', {}, pads), el('h3', { class: 'sect' }, 'Good to know'), el('p', {}, 'The white mark on a gauge shows what the way home costs. When the bar reaches the mark, turn around.'), el('p', { style: 'margin-top:8px' }, 'The game saves by itself every few seconds, on this device.'))),
+      el('footer', {}, btn(this.sound.muted ? 'Sound: off' : 'Sound: on', mute), btn('Title screen', () => { this.onSave(); this.title(true); }), el('p'), btn('Continue', () => this.close(), { go: true }))), () => this.close());
+  }
+
+  rope() {
+    this.talk({ who: 'iris', text: 'I can pull you up on the rescue rope. You keep everything except the cargo on board.', opts: [{ label: 'Stay here' }, { label: 'Pull me up', main: false, go: () => { this.close(); this.game.rescue(); this.onSave(); } }] });
+  }
+
+  title(saved: boolean, sure = false) {
+    $('#hud').hidden = true;
+    $('#toasts').replaceChildren();
+    const seed = el('input', { type: 'text', inputmode: 'numeric', maxlength: 9, placeholder: 'Random', 'aria-label': 'World number', id: 'seed' }) as HTMLInputElement;
+    const start = () => this.onNew(Number(seed.value.replace(/\D/g, '')) || 1 + Math.floor(Math.random() * 999999));
+    const box = el('div', { class: 'menu' }, el('h1', {}, 'Cold Core'), el('p', {}, 'Your ship crashed on a planet with no sun. Dig for ore, sell it, dig deeper. It starts as a normal mining job.'),
+      saved && !sure && btn('Continue', () => this.onContinue(), { go: true }),
+      sure ? el('p', {}, 'This replaces your saved game. Sure?') : null,
+      btn(sure ? 'Yes, start again' : saved ? 'New game' : 'Start digging', () => (saved && !sure ? this.title(true, true) : start()), { go: !saved || sure }),
+      sure && btn('Keep my game', () => this.title(true)),
+      (!saved || sure) && el('form', {}, el('label', { for: 'seed' }, 'World number'), seed));
+    box.querySelector('form')?.addEventListener('submit', (e) => { e.preventDefault(); start(); });
+    this.show('title', 'clear', box, () => { if (sure) this.title(true); });
+  }
+}

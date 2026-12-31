@@ -1,0 +1,489 @@
+#!/usr/bin/env python3
+"""Builds the game's sprite sheets in src/assets from the CC0 packs in art/packs.
+
+Run with:  npm run art      (needs Python 3 and Pillow)
+"""
+import colorsys, json, math, os, random
+from PIL import Image, ImageChops, ImageDraw
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PACKS, OUT = ROOT + '/art/packs/', ROOT + '/src/assets/'
+meta = {}
+
+
+def load(path):
+    return Image.open(PACKS + path).convert('RGBA')
+
+
+def rgb(c):
+    c = c if len(c) == 7 else '#' + ''.join(x * 2 for x in c[1:])
+    return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def rgba(c):
+    return rgb(c) + (255,)
+
+
+def frames(sheet, w):
+    return [sheet.crop((i * w, 0, i * w + w, sheet.height)) for i in range(sheet.width // w)]
+
+
+def flip(im):
+    return im.transpose(Image.FLIP_LEFT_RIGHT)
+
+
+def double(im):
+    return im.resize((im.width * 2, im.height * 2), 0)
+
+
+def tight(im):
+    return im.crop(im.getchannel('A').getbbox())
+
+
+def ramp(im, cols, gamma=1.0, only=None):
+    """Recolour by brightness: darkest pixel gets the first colour, brightest the last."""
+    c = [rgb(x) for x in cols]
+    lut = []
+    for i in range(256):
+        t = (i / 255) ** gamma * (len(c) - 1)
+        k = min(int(t), len(c) - 2)
+        lut.append(tuple(round(c[k][j] + (c[k + 1][j] - c[k][j]) * (t - k)) for j in range(3)))
+    src, out = im.load(), im.copy()
+    dst = out.load()
+    bright = lambda p: max(p[:3]) * .5 + sum(p[:3]) / 6
+    vals = [bright(src[x, y]) for y in range(im.height) for x in range(im.width) if src[x, y][3]]
+    lo, hi = min(vals), max(vals)
+    for y in range(im.height):
+        for x in range(im.width):
+            p = src[x, y]
+            if p[3] and (only is None or only(*p[:3])):
+                dst[x, y] = lut[int(255 * (bright(p) - lo) / max(1, hi - lo))] + (p[3],)
+    return out
+
+
+def hue(im, deg, s=1.0, v=1.0):
+    a = im.getchannel('A')
+    h, ss, vv = im.convert('RGB').convert('HSV').split()
+    h = h.point(lambda x: (x + int(deg * 255 / 360)) % 256)
+    ss = ss.point(lambda x: int(min(255, x * s)))
+    vv = vv.point(lambda x: int(min(255, x * v)))
+    o = Image.merge('HSV', (h, ss, vv)).convert('RGBA')
+    o.putalpha(a)
+    return o
+
+
+def dim(im, k):
+    return Image.merge('RGBA', [c.point(lambda v: int(min(255, v * k))) for c in im.split()[:3]] + [im.getchannel('A')])
+
+
+def same_box(fr):
+    """Trim every frame with one shared box, so the animation does not jump."""
+    b = None
+    for f in fr:
+        q = f.getchannel('A').getbbox()
+        b = q if not b else (min(b[0], q[0]), min(b[1], q[1]), max(b[2], q[2]), max(b[3], q[3]))
+    return [f.crop(b) for f in fr]
+
+
+def save(im, name):
+    im.save(OUT + name + '.png', optimize=True)
+
+
+# ---- terrain: one 72x78 patch per theme, cut from the big rock of Warped Caves
+ROCK = load('warped-caves/tilesets.png')
+THEMES = {
+    'snow': ['#141c2c', '#33455e', '#7a94ac', '#dcebf4', '#ffffff'],
+    'ice': ['#081535', '#123a75', '#2a72b8', '#74c6f0', '#e0faff'],
+    'salt': ['#06141b', '#0f3238', '#1d5b58', '#45967c', '#b5e3a4'],
+    'grass': ['#101c20', '#1f3a30', '#3f7a3a', '#a8c83a', '#f0f08a'],
+    'hard': ['#15121c', '#2e2a3a', '#565068', '#8f88a4', '#d6d0e4'],
+    'amber': ['#2a0f04', '#6b2f08', '#b9650f', '#f0a92a', '#fff0a6'],
+    'pink': ['#2a1420', '#6a3448', '#b8748a', '#f0bcc4', '#fff4f0'],
+    'wood': ['#1c100c', '#4a2c1c', '#7a4c2c', '#b07a44', '#e8c088'],
+}
+
+
+def tiles():
+    sheet = Image.new('RGBA', (72 * len(THEMES), 78))
+    for i, cols in enumerate(THEMES.values()):
+        sheet.alpha_composite(ramp(ROCK, cols).crop((204, 106, 276, 184)), (i * 72, 0))
+    save(sheet, 'tiles')
+    meta['themes'] = list(THEMES)
+
+
+# ---- materials
+def shades(c):
+    h, l, s = colorsys.rgb_to_hls(*[v / 255 for v in rgb(c)])
+    f = lambda L: '#%02x%02x%02x' % tuple(int(255 * max(0, min(1, v))) for v in colorsys.hls_to_rgb(h, L, s))
+    return ['#0d0a14', f(max(.1, l * .38)), f(l * .72), f(min(.9, l * 1.05)), f(min(.95, l + (1 - l) * .55)), '#ffffff']
+
+
+ITEMS = [  # name, icon, colour (None keeps the icon as drawn)
+    ('Scrap alloy', 'E_Metal05', '#8f9aa6'), ('Water ice', 'I_Crystal01', '#9fe6ff'), ('Nickel', 'I_Rock05', '#cfc7a8'),
+    ('Airstone', 'I_Opal', '#bfeaff'), ('Rubber sap', 'I_Water', None), ('Lithium', 'ORE', '#ff9fb4'),
+    ('Methane ice', 'I_Bottle03', '#9fe8d0'), ('Titanium', 'I_Rock05', '#dfe6ee'), ('Frozen bug', 'I_ScorpionClaw', '#7be0a0'),
+    ('Spring steel', 'ORE', '#c4ced8'), ('Cork stone', 'I_Rock05', '#c89a62'), ('Halite', 'I_Crystal03', '#ff9a8a'),
+    ('Cobalt', 'I_Rock05', '#3f63ff'), ('Lumen gland', 'I_Antidote', None), ('Manganese', 'I_Agate', '#8b7f94'),
+    ('Breathless pearl', 'I_Jade', '#c9c4e6'), ('Lead', 'I_Rock05', '#98a2b8'), ('Cargo pod', 'I_Chest01', None),
+]
+
+
+def icon(name, col):
+    if name == 'ORE':
+        return ramp(load('mineral-icons/ore_grayscale.png'), shades(col)[1:], .75)
+    a = load('rpg-icons/' + name + '.png').crop((1, 1, 33, 33))
+    if not col:
+        return a
+    if name == 'I_Rock05':
+        vivid = lambda r, g, b: max(r, g, b) - min(r, g, b) > 38
+        h, l, s = colorsys.rgb_to_hls(*[v / 255 for v in rgb(col)])
+        c = '#%02x%02x%02x' % tuple(int(255 * v) for v in colorsys.hls_to_rgb(h, min(.72, max(.5, l)), min(1, s * 1.5 + .12)))
+        k = shades(c)
+        stone = ramp(a, ['#0d0a14', '#2a2733', '#4d4858', '#7a7484'], 1, lambda *p: not vivid(*p))
+        return ramp(stone, [k[2], k[3], k[3], k[4]], .9, vivid)
+    return ramp(a, shades(col), .8)
+
+
+def pit(it, rim='#6d86a8', base='#0a101c'):
+    """The dark hollow around an ore, so it reads as stuck inside the rock."""
+    big = Image.new('L', (40, 40))
+    big.paste(it.getchannel('A'), (4, 4))
+    o = Image.new('RGBA', (40, 40))
+    for r in (3, 2):
+        g = Image.new('L', (40, 40))
+        for dx in range(-r, r + 1):
+            for dy in range(-r, r + 1):
+                if dx * dx + dy * dy <= r * r + 1:
+                    g = ImageChops.lighter(g, ImageChops.offset(big, dx, dy))
+        lay = Image.new('RGBA', (40, 40), rgba(rim if r == 3 else base))
+        lay.putalpha(g.point(lambda v: v * (110 if r == 3 else 255) // 255))
+        o.alpha_composite(lay)
+    o.alpha_composite(it, (4, 4))
+    return o
+
+
+def items():
+    sheet = Image.new('RGBA', (40 * len(ITEMS), 72))
+    for i, (_, name, col) in enumerate(ITEMS):
+        a = icon(name, col)
+        sheet.alpha_composite(pit(a), (i * 40, 0))
+        sheet.alpha_composite(a, (i * 40 + 4, 40))
+    save(sheet, 'items')
+    meta['items'] = [n for n, _, _ in ITEMS]
+
+
+# ---- the machine, drawn without its drill so the drill can point any way
+CW, CH = 100, 92
+WX, WY, WW, WH = 57, CH - 50, 19, 16
+TANK = frames(load('sideview-sci-fi/tank-unit.png'), 128)
+PAINT = {
+    'digger': [['#2a1608', '#8a5a10', '#e0a41a', '#ffd84a', '#fff3a8'], ['#2a0a0c', '#86201c', '#d8432e', '#ff8a5a', '#ffe0c0'],
+               ['#0a1630', '#1c4a8c', '#3a8ad8', '#86c8ff', '#e6f6ff']],
+    'spider': [['#1a1024', '#4a2f6e', '#8a5cc4', '#c8a0f4', '#f4e6ff'], ['#0a201c', '#1f5a4a', '#3fa07c', '#9ae0b8', '#e8fff0'],
+               ['#240e14', '#6a2434', '#c04a5c', '#f49aa0', '#ffe8e4']],
+}
+
+
+def body(i, pal, tracks=True):
+    t = ramp(TANK[i % 4], pal, 1, lambda r, g, b: r > b + 20)
+    o = Image.new('RGBA', (CW, CH))
+    d = ImageDraw.Draw(o)
+    c = [rgba(x) for x in pal]
+    back = t.crop((10, 6, 56, 64)) if tracks else t.crop((10, 6, 56, 50))
+    o.alpha_composite(back, (8, CH - 58))
+    if tracks:
+        o.alpha_composite(t.crop((86, 42, 119, 64)), (58, CH - 22))
+    B = CH - 20
+    d.rectangle((46, B - 14, 86, B + (4 if tracks else 2)), fill=c[1])
+    d.rectangle((46, B - 14, 86, B - 12), fill=c[3])
+    d.rectangle((46, B - 11, 86, B - 4), fill=c[2])
+    for k in range(6):
+        d.polygon([(48 + k * 7, B - 1), (51 + k * 7, B - 1), (48 + k * 7, B + 3), (45 + k * 7, B + 3)], fill=rgba('#1d1a22'))
+    d.rectangle((52, CH - 57, 81, B - 13), fill=c[1])
+    d.rectangle((53, CH - 56, 80, B - 14), fill=c[2])
+    d.rectangle((53, CH - 56, 80, CH - 54), fill=c[4])
+    d.rectangle((53, CH - 53, 54, B - 15), fill=c[3])
+    d.rectangle((50, CH - 59, 83, CH - 57), fill=c[1])
+    d.rectangle((50, CH - 60, 83, CH - 59), fill=c[3])
+    d.rectangle((WX - 1, WY - 1, WX + WW, WY + WH), fill=rgba('#1d1a22'))
+    d.rectangle((WX, WY, WX + WW - 1, WY + WH - 1), fill=(0, 0, 0, 0))
+    d.rectangle((82, CH - 54, 85, CH - 50), fill=rgba('#fff6c0'))
+    d.rectangle((82, CH - 55, 84, CH - 55), fill=rgba('#8a90a0'))
+    d.rectangle((30, CH - 63, 33, CH - 54), fill=rgba('#4a4e5c'))
+    d.line((30, CH - 63, 30, CH - 54), fill=rgba('#9aa2b4'))
+    d.rectangle((29, CH - 64, 34, CH - 62), fill=rgba('#6d7486'))
+    d.rectangle((84, B - 16, 90, B + 1), fill=rgba('#3b4256'))
+    d.rectangle((84, B - 16, 90, B - 14), fill=rgba('#aebccb'))
+    return o
+
+
+def spider_body(i, pal):
+    g, o = body(i, pal, False), Image.new('RGBA', (CW, CH))
+    leg = {0: (pal[0], pal[1]), 1: (pal[1], pal[2])}
+    for front in (0, 1):
+        if front:
+            o.alpha_composite(g, (0, 0))
+        d = ImageDraw.Draw(o)
+        for k in range(4):
+            s = math.sin(i * 1.57 + k * 2.1 + front * 1.6) * 3
+            bx = 30 + k * 13
+            kx, ky = bx + (-22, -12, 12, 22)[k] + s, CH - 46 + abs(s)
+            fx = bx + (-26, -14, 15, 26)[k] + s * 1.6
+            for w, cc in ((5, '#140c1e'), (3, leg[front][0]), (1, leg[front][1])):
+                d.line((bx, CH - 32, kx, ky), fill=rgba(cc), width=w)
+                d.line((kx, ky, fx, CH - 1), fill=rgba(cc), width=w)
+    return o
+
+
+def drill(k, cols=('#f3f8fc', '#b9c5d2', '#74829a', '#3b4256')):
+    o = Image.new('RGBA', (34, 30))
+    d = ImageDraw.Draw(o)
+    d.rectangle((0, 7, 3, 22), fill=rgba('#2b1a22'))
+    d.rectangle((1, 8, 2, 21), fill=rgba('#b98a4a'))
+    for i in range(30):
+        hh = int(13.5 * (1 - i / 30) + .6)
+        for j in range(-hh, hh + 1):
+            s = 1 if j < -hh * .3 else 2 if j < hh * .45 else 3
+            if (i + j // 2 + k * 2) % 5 == 0:
+                s = min(3, s + 1)
+            if j == -hh and i % 5:
+                s = 0
+            o.putpixel((4 + i, 15 + j), rgba(cols[s]))
+    return o
+
+
+def machines():
+    kinds = {'digger': body, 'spider': spider_body}
+    sheet = Image.new('RGBA', (CW * 4, CH * 6))
+    for j, (k, fn) in enumerate(kinds.items()):
+        for v in range(3):
+            for i in range(4):
+                sheet.alpha_composite(fn(i, PAINT[k][v]), (i * CW, (j * 3 + v) * CH))
+    save(sheet, 'machines')
+    dr = Image.new('RGBA', (34 * 4, 30))
+    for i in range(4):
+        dr.alpha_composite(drill(i), (i * 34, 0))
+    save(dr, 'drill')
+    meta['machine'] = {'w': CW, 'h': CH, 'window': [WX, WY, WW, WH], 'order': list(kinds)}
+
+
+# ---- drivers and people
+def helmet(fs):
+    h = tight(load('minery-icons/Mineria.png').crop((0, 0, 32, 32)))
+    h = h.resize((int(h.width * .62), int(h.height * .62)), Image.LANCZOS)
+    h.putalpha(h.getchannel('A').point(lambda v: 255 if v > 120 else 0))
+    r = []
+    for f in fs:
+        g = ramp(f, ['#0f1c34', '#2a4a80', '#5a8ac8', '#b8d8f8'], 1, lambda r, g, b: abs(r - b) < 70 and b > 40 and r < 215)
+        b = g.getchannel('A').getbbox()
+        top = [x for x in range(g.width) if any(g.getpixel((x, y))[3] for y in range(b[1], b[1] + 5))]
+        cx = (min(top) + max(top)) // 2
+        o = Image.new('RGBA', (g.width + 12, g.height + 8))
+        o.alpha_composite(g, (6, 8))
+        o.alpha_composite(h, (6 + cx - h.width // 2 + 1, 8 + b[1] - 6))
+        r.append(o)
+    return r
+
+
+def diver():
+    r = []
+    for f in frames(load('sideview-sci-fi/space-marine-idle.png'), 48):
+        q, b = f.load(), f.getchannel('A').getbbox()
+        for y in range(48):
+            for x in range(48):
+                if q[x, y][3]:
+                    R, G, B = q[x, y][:3]
+                    if (abs(R - G) < 34 and B < R - 18 and y > b[1] + 13) or (x > b[0] + 27 and b[1] + 14 < y < b[1] + 26):
+                        q[x, y] = (0, 0, 0, 0)
+        r.append(f.crop(b))
+    return r
+
+
+def ambrose():
+    r = []
+    for f in frames(load('gothicvania-town/oldman-idle.png'), 34):
+        g = ramp(f, ['#12240f', '#2f6a2a', '#6aa83a', '#c0dc6a'], 1, lambda r, g, b: r > g * 2.2 and b > 40)
+        o = Image.new('RGBA', (46, 60))
+        o.alpha_composite(g, (6, 18))
+        q = g.load()
+        hat = [(x, y) for y in range(22) for x in range(34) if q[x, y][3] and q[x, y][1] > q[x, y][0] and q[x, y][1] > 90]
+        y0 = min(p[1] for p in hat)
+        tip = [p[0] for p in hat if p[1] <= y0 + 3]
+        r.append((o, (6 + sum(tip) // len(tip), 18 + y0 - 2)))
+    return r
+
+
+def people():
+    town = 'gothicvania-town/'
+    drivers = {
+        'miner': helmet(frames(load(town + 'bearded-idle.png'), 40)),
+        'explorer': frames(load(town + 'hat-man-idle.png'), 39),
+        'weaver': [hue(f, -70, .85, 1.05) for f in frames(load(town + 'woman-idle.png'), 37)],
+        'diver': diver(),
+    }
+    sheet, info = Image.new('RGBA', (64 * 4, 56 * len(drivers))), {}
+    for j, (k, fr) in enumerate(drivers.items()):
+        fr = same_box(fr)[:4]
+        b = fr[0].crop((0, 0, fr[0].width, 12)).getchannel('A').getbbox()
+        info[k] = [len(fr), fr[0].width, fr[0].height, (b[0] + b[2]) // 2]
+        for i, f in enumerate(fr):
+            sheet.alpha_composite(f, (i * 64, j * 56 + 56 - f.height))
+    save(sheet, 'drivers')
+    meta['drivers'] = info
+
+
+# ---- creatures and characters
+def sprites():
+    spider = [load(f'gothicvania-swamp/spider{i}.png') for i in (1, 2, 3, 4)]
+    fish = frames(load('underwater-diving/fish-big.png'), 54)
+    crab = [ramp(f, ['#0b1530', '#2a5c9c', '#79c3ea', '#e6fbff']) for f in frames(load('warped-caves/crab-walk.png'), 48)]
+    gn = load('gnomes/gnome-red_hat.png')
+    amb = ambrose()
+    S = {
+        'crab': same_box(crab), 'spider': same_box(spider), 'fish': same_box(fish),
+        'bertha': [f.resize((f.width * 3, f.height * 3), 0) for f in same_box([hue(f, -60, 1.1, 1.1) for f in spider])],
+        'ambrose': [a for a, _ in amb],
+        'gnome': same_box([gn.crop((c * 48, 64, c * 48 + 48, 128)) for c in range(3)]),
+    }
+    y, info = 0, {}
+    for k, v in S.items():
+        info[k] = [y, v[0].width, v[0].height, len(v)]
+        y += v[0].height + 1
+    at = Image.new('RGBA', (max(v[0].width * len(v) for v in S.values()), y))
+    for k, v in S.items():
+        for i, f in enumerate(v):
+            at.alpha_composite(f, (i * f.width, info[k][0]))
+    save(at, 'sprites')
+    meta['sprites'], meta['hat'] = info, [h for _, h in amb]
+
+
+def iris():
+    o = Image.new('RGBA', (96, 96), rgba('#0b1420'))
+    b = load('sideview-sci-fi/big-computer.png').crop((26, 50, 82, 106)).resize((112, 112), 0)
+    o.alpha_composite(b.crop((8, 8, 104, 104)))
+    d = ImageDraw.Draw(o)
+    d.rectangle((16, 18, 79, 63), fill=rgba('#0a2a36'), outline=rgba('#5fe3ff'))
+    d.rectangle((18, 20, 77, 61), outline=rgba('#17607a'))
+    for x in (32, 56):
+        d.rectangle((x, 32, x + 7, 41), fill=rgba('#8ff4ff'))
+    d.rectangle((38, 50, 57, 52), fill=rgba('#8ff4ff'))
+    return o
+
+
+def portraits():
+    def pic(f, bg, k, top):
+        o, f = Image.new('RGBA', (96, 96), rgba(bg)), tight(f)
+        f = f.resize((int(f.width * k), int(f.height * k)), 0)
+        x = (96 - f.width) // 2
+        o.alpha_composite(f.crop((max(0, -x), 0, max(0, -x) + min(96, f.width), min(f.height, 96 - top))), (max(0, x), top))
+        return o
+    face = load('cyberpunk-portraits/Cyber_Faces_001.png').crop((0, 96, 96, 192))
+    spider = hue(load('gothicvania-swamp/spider1.png'), -60, 1.1, 1.1)
+    fish = frames(load('underwater-diving/fish-big.png'), 54)[0]
+    P = {'iris': iris(), 'okonjo': face, 'ambrose': pic(ambrose()[6][0], '#2f5a4a', 3, 14), 'bertha': pic(spider, '#123a75', 3, 20), 'fish': pic(fish, '#0f3238', 1.7, 18)}
+    sheet = Image.new('RGBA', (96 * len(P), 96), rgba('#142131'))
+    for i, p in enumerate(P.values()):
+        sheet.alpha_composite(p.convert('RGBA'), (i * 96, 0))
+    save(sheet, 'portraits')
+    meta['portraits'] = list(P)
+
+
+# ---- scenery
+def keyed(im):
+    """Platshrooms uses a flat colour as its background."""
+    k, q = im.getpixel((0, im.height - 1)), im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            if k[3] and q[x, y] == k:
+                q[x, y] = (0, 0, 0, 0)
+    return tight(im)
+
+
+def flower_heads():
+    """Seven flowers for the hat, 13x13 each."""
+    o = Image.new('RGBA', (13 * 7, 13))
+    d = ImageDraw.Draw(o)
+    for i, (a, b) in enumerate((('#ff8ab8', '#ffb0d0'), ('#6ab8ff', '#a8dcff'), ('#ffd23f', '#ffe98a'), ('#ffffff', '#d8ecff'), ('#ff8a4a', '#ffb884'), ('#c890ff', '#e4c4ff'), ('#8ae07a', '#c4f4b4'))):
+        for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 3), (-2, -2), (2, -2), (-2, 2), (2, 2)):
+            x, y = i * 13 + 6 + dx, 6 + dy
+            d.rectangle((x - 1, y - 1, x + 1, y + 1), fill=rgba(a if (dx + dy) % 2 else b))
+        d.rectangle((i * 13 + 5, 5, i * 13 + 7, 7), fill=rgba('#ffe27a' if i != 2 else '#c87a1a'))
+    return o
+
+
+def web(r):
+    o = Image.new('RGBA', (r, r))
+    d = ImageDraw.Draw(o)
+    A = [math.pi / 2 * k / 5 for k in range(6)]
+    for a in A:
+        d.line((0, 0, math.cos(a) * r, math.sin(a) * r), fill=(226, 240, 255, 190))
+    for q in range(1, 6):
+        p = [(math.cos(a) * r * q / 5.5, math.sin(a) * r * q / 5.5) for a in A]
+        for u, v in zip(p, p[1:]):
+            m = ((u[0] + v[0]) / 2 * .94, (u[1] + v[1]) / 2 * .94)
+            d.line((u, m, v), fill=(214, 232, 250, 150))
+    return o
+
+
+def garden_back():
+    W, H = 384, 160
+    b = Image.new('RGBA', (W, H))
+    back, mid = load('warped-caves/background.png'), load('warped-caves/middleground.png')
+    for im in (back, mid):
+        for x in range(0, W, im.width):
+            b.alpha_composite(im.crop((0, 8, min(im.width, W - x), 8 + H)), (x, 0))
+    return ramp(b, ['#1c3a44', '#3a7a78', '#8cc49a', '#f0ecb0'], .9)
+
+
+def scenery():
+    ml = 'mountain-at-dusk/parallax-mountain-'
+    save(ramp(load(ml + 'bg.png'), ['#070c1c', '#13284a', '#2f5a86']).resize((544, 320), 0), 'sky')
+    save(ramp(load(ml + 'montain-far.png'), ['#122544', '#234468', '#4a7a9c']), 'far')
+    save(ramp(load(ml + 'mountains.png'), ['#0f1f38', '#20405f', '#3f7090', '#a8d4e8']), 'near')
+    save(dim(load('cave-tileset/cave_assets_1.png').crop((576, 240, 864, 448)), 1.7), 'back0')
+    sea = load('underwater-diving/background.png')
+    save(sea, 'back1')
+    save(dim(ramp(sea, ['#0a2430', '#124a55', '#2f8a86']), .75), 'back2')
+    save(garden_back(), 'garden')
+    cliffs = load('magic-cliffs/tileset.png')
+    town = 'gothicvania-town/'
+    ship = double(tight(load('sideview-sci-fi/spaceship-unit.png').crop((0, 0, 106, 77))))
+    ship = ramp(ship, ['#1a2230', '#4a5c70', '#94a8bc', '#e4eef6'], 1, lambda r, g, b: r > g and r > b).rotate(-5, resample=0, expand=True)
+    shroom = lambda c, r, x, y, w, h: keyed(load('platshrooms/platshrooms.png').crop((x + 256 * c, y + 192 * r, x + w + 256 * c, y + h + 192 * r)))
+    plate = load('sideview-sci-fi/another-world-tileset.png')
+    panel = Image.new('RGBA', (32, 32))
+    panel.alpha_composite(plate.crop((112, 32, 144, 64)))
+    pan = panel.copy()
+    pan.alpha_composite(plate.crop((384, 32, 400, 37)), (0, 0))
+    pan.alpha_composite(plate.crop((384, 32, 400, 37)), (16, 0))
+    steel = ['#141830', '#333f74', '#6474b0', '#a8b8e8', '#f4ecc8']
+    ic = lambda box, th: ramp(tight(ROCK.crop(box)), THEMES[th])
+    P = {
+        'ship': tight(ship), 'crates': load(town + 'crate-stack.png'), 'lamp': load(town + 'street-lamp.png'), 'barrel': load(town + 'barrel.png'),
+        'tree': tight(cliffs.crop((194, 44, 318, 162))), 'shroom': shroom(0, 2, 37, 146, 30, 47), 'shroom2': shroom(2, 0, 37, 146, 30, 47),
+        'plate': ramp(panel, steel), 'platetop': ramp(pan, steel), 'icicle': ic((160, 48, 176, 72), 'ice'),
+        'web': web(64), 'flowers': flower_heads(), 'water': ramp(ROCK.crop((352, 48, 368, 80)), ['#0d3a44', '#1a6a70', '#4fb0a8', '#c8fff0']),
+    }
+    for th, i in (('snow', 0), ('ice', 1), ('salt', 2), ('pink', 3)):
+        P[f'bush{i}'] = ramp(tight(load('warped-caves/plant-small.png')), THEMES[th][1:])
+        P[f'plant{i}'] = ramp(tight(load('warped-caves/plant-big.png')), THEMES[th][1:])
+    x, y, row, info, W = 0, 0, 0, {}, 512
+    for k, v in sorted(P.items(), key=lambda t: -t[1].height):
+        if x + v.width > W:
+            x, y, row = 0, y + row + 1, 0
+        info[k] = [x, y, v.width, v.height]
+        x, row = x + v.width + 1, max(row, v.height)
+    at = Image.new('RGBA', (W, y + row))
+    for k, v in P.items():
+        at.alpha_composite(v, tuple(info[k][:2]))
+    save(at, 'props')
+    meta['props'] = info
+
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    random.seed(1)
+    for step in (tiles, items, machines, people, sprites, portraits, scenery):
+        step()
+    json.dump(meta, open(OUT + 'meta.json', 'w'), indent=1)
+    print('built', len(os.listdir(OUT)), 'files,', sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) // 1024, 'KB')

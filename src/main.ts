@@ -1,0 +1,104 @@
+import '@fontsource/jersey-10/latin-400.css';
+import '@fontsource/barlow/latin-500.css';
+import './style.css';
+import { loadArt } from './art.ts';
+import { Sound } from './audio.ts';
+import { SHIP_X } from './data.ts';
+import { Controls } from './input.ts';
+import { Renderer } from './render.ts';
+import { Game, idle, newProgress, type Ev } from './sim.ts';
+import { UNLOCK } from './story.ts';
+import { UI } from './ui.ts';
+
+const SAVE = 'cold-core-save-1';
+const store = {
+  get: () => { try { return localStorage.getItem(SAVE); } catch { return null; } },
+  set: (v: string) => { try { localStorage.setItem(SAVE, v); return true; } catch { return false; } },
+};
+
+async function boot() {
+  await Promise.all([loadArt(), document.fonts.load('20px "Jersey 10"'), document.fonts.load('500 16px "Barlow"')]);
+  const canvas = document.querySelector('#view') as HTMLCanvasElement;
+  const sound = new Sound(), keys = new Controls(canvas), ui = new UI(keys, sound), view = new Renderer(canvas);
+  try { sound.muted = localStorage.getItem('cold-core-mute') === '1'; } catch { /* storage is off */ }
+
+  let game: Game, playing = false, sinceSave = 0, warned = false, pendingDock = false;
+  const load = (): Game | null => { const s = store.get(); if (!s) return null; try { return Game.load(s); } catch (e) { console.warn('The saved game could not be read', e); return null; } };
+  const save = () => { if (!playing) return; sinceSave = 0; if (!store.set(game.save()) && !warned) { warned = true; ui.say(null, 'This browser does not let the game save. Progress is lost when you close the page.'); } };
+
+  const saved = load();
+  game = saved ?? new Game(newProgress(7));
+  view.reset(game);
+  const enter = (g: Game) => {
+    game = g; playing = true;
+    ui.attach(g); view.reset(g); ui.close(); g.events = [];
+    if (!g.p.said.includes('wake')) { g.say('wake'); g.say('wake2'); }
+    save();
+  };
+  ui.onNew = (seed) => enter(new Game(newProgress(seed)));
+  ui.onContinue = () => enter(playing ? game : load() ?? new Game(newProgress(7)));
+  ui.onSave = save;
+  keys.menuOpen = () => ui.open !== null;
+  keys.onAny = () => sound.start();
+  addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); if (playing && !ui.open) ui.pause(); } });
+
+  const use = () => {
+    const n = game.near;
+    if (n === 'ship') { if (game.ground) ui.ship('sell'); } else if (n === 'garden') ui.ambrose(); else if (n === 'bertha') ui.bertha(); else if (n === 'camp') ui.camp(); else if (n === 'locker') game.openLocker();
+  };
+  keys.onAction = (a) => {
+    if (ui.open) { ui.back(); return; }
+    if (a === 'use') use();
+    else if (a === 'lamp') game.lampSwitch();
+    else if (a === 'ice') { if (!game.breatheIce() && game.has('oxygen')) ui.say(null, game.p.cargo[1] ? 'Your oxygen is already full.' : 'No water ice on board.'); } else if (a === 'scan') { if (!game.useScanner()) ui.say(null, game.p.parts.scanner ? 'Nothing in range, or no power.' : 'No scanner fitted. The ship sells one once you reach the Brine Dark.'); } else if (a === 'rope') { if (game.p.y > 1 && !game.docked) ui.rope(); } else if (a === 'map') ui.map();
+    else if (a === 'cargo') ui.cargo();
+    else ui.pause();
+  };
+
+  const hear = (e: Ev) => {
+    view.event(e, game);
+    sound.event(e);
+    if (e.e === 'radio') ui.radio(e.key);
+    else if (e.e === 'gauge') ui.gauge(e.g);
+    else if (e.e === 'note') ui.say(null, e.text);
+    else if (e.e === 'unlock') { ui.say(null, UNLOCK[e.id]); save(); } else if (e.e === 'bertha') { if (e.what === 'meet') ui.bertha(true); else { ui.berthaBeaten(); save(); } } else if (e.e === 'dead') { view.snap(game); ui.printed(e.why); save(); } else if (e.e === 'end') { ui.theEnd(); save(); } else if (e.e === 'dock') pendingDock = true;
+  };
+
+  const LABEL = { ship: 'Open the ship', garden: 'Talk to Old Ambrose', bertha: 'Talk to Bertha', camp: 'Camp Tallow', locker: 'Open the locker' };
+  let last = performance.now(), left = 0;
+  const loop = (now: number) => {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    keys.poll();
+    const run = playing && !ui.open;
+    if (run) {
+      left += dt;
+      const input = keys.read((x, y) => view.toWorld(x, y));
+      for (let n = 0; left >= 1 / 60 && n < 6; n++) {
+        left -= 1 / 60;
+        const y = game.p.y;
+        game.step(input);
+        if (Math.abs(game.p.y - y) > 20) view.snap(game);
+        const seen = game.events;
+        game.events = [];
+        seen.forEach(hear);
+        if (ui.open) break;
+      }
+      if (left > 0.1) left = 0;
+      if ((sinceSave += dt) > 8) save();
+      if (pendingDock) { pendingDock = false; save(); }
+    } else if (!playing) { game.p.x = saved ? game.p.x : SHIP_X - 7; if (!saved) game.step(idle()); game.events = []; }
+    const goal = playing ? game.goal() : null, near = run && game.ground ? game.near : null;
+    view.draw(game, dt, near ? `${keys.pad ? 'X' : keys.key('KeyE')}: ${LABEL[near]}` : null, goal && goal.x !== undefined && game.has('depth') ? { x: goal.x, y: goal.y! } : null);
+    sound.loop(run && game.dig.dir !== null, run && game.jets, game.dig.k);
+    if (playing) { ui.hud(goal!.text.replace(/\{(\w+)\}/g, (_, k) => keys.key(k))); ui.tick(run || ui.open === 'talk' ? dt : 0); }
+    requestAnimationFrame(loop);
+  };
+  ui.title(!!saved);
+  requestAnimationFrame(loop);
+
+  // for tests and for the curious: open the console and type coldcore.game
+  Object.assign(window, { coldcore: { get game() { return game; }, ui, view, keys, save } });
+}
+void boot();
