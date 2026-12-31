@@ -47,6 +47,7 @@ export class Renderer {
     this.hive = this.g.createPattern(IMG.hive, 'repeat')!;
     this.resize();
     addEventListener('resize', () => this.resize());
+    window.visualViewport?.addEventListener('resize', () => this.resize());
   }
 
   resize() {

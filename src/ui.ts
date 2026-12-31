@@ -31,7 +31,7 @@ function itemIcon(id: number) {
   return c;
 }
 /** Picture of a weapon, a machine part or a tool. */
-function gearIcon(name: WeaponId | Part | 'rebreather' | 'ribs' | 'lining', big = false) {
+export function gearIcon(name: WeaponId | Part | 'rebreather' | 'ribs' | 'lining', big = false) {
   const c = document.createElement('canvas');
   c.width = c.height = 32; c.className = big ? 'item big' : 'item';
   c.getContext('2d')!.drawImage(IMG.gear, META.gear.indexOf(name) * 32, 0, 32, 32, 0, 0, 32, 32);
@@ -75,6 +75,7 @@ export class UI {
     p.replaceChildren(box);
     p.hidden = false;
     this.keys.clear();
+    if (this.keys.touch) return; // no focus ring under a finger
     (box.querySelector('[data-focus], .btn.go:not(:disabled)') as HTMLElement ?? box.querySelector('button:not(:disabled)') as HTMLElement)?.focus({ preventScroll: true });
   }
   close() { this.open = null; $('#panel').hidden = true; $('#panel').replaceChildren(); (document.activeElement as HTMLElement | null)?.blur?.(); }
@@ -105,7 +106,7 @@ export class UI {
     bar('oxygen', '#7fd4f4', p.oxygen / g.maxOxygen, p.oxygen > 0 ? mmss(p.oxygen) : `${Math.max(0, Math.ceil(15 - g.gasp))} s left`, home.oxygen, p.oxygen / g.maxOxygen < home.oxygen + 0.05 && p.y > 5);
     if (g.has('heat')) {
       const out = p.mood === 'warm' ? -12 : ZONES[g.zone].temp, hull = p.y < 1 ? 14 : p.power > 0 ? 14 : Math.round(14 + (out - 14) * Math.min(1, g.freeze / 12));
-      bar('heat', '#ff9a5a', (hull + 80) / 110, `${String(hull).replace('-', '−')}°, outside ${String(p.y < 1 ? -70 : out).replace('-', '−')}°`, null, hull < -20);
+      bar('heat', '#ff9a5a', (hull + 80) / 110, this.keys.touch ? `${String(hull).replace('-', '−')}°` : `${String(hull).replace('-', '−')}°, outside ${String(p.y < 1 ? -70 : out).replace('-', '−')}°`, null, hull < -20);
     }
     bar('rad', '#a3cc3a', p.rad - Math.floor(p.rad), `${p.rad.toFixed(1)} Sv${p.rad >= 1 ? `, ${Math.floor(p.rad)} off the hull` : ''}`, null, p.rad >= 1);
     if (g.has('hull')) {
@@ -120,7 +121,7 @@ export class UI {
     else info.querySelector('[data-k=signal]')?.remove(), delete this.last.isignal;
     if (g.has('credits')) row('cr', 'cr', `${num(p.credits)} credits`);
     if (g.has('cargo')) row('cargo', g.usedSlots >= g.maxSlots ? 'cr' : '', `Cargo ${g.usedSlots} of ${g.maxSlots}`);
-    this.put('goal', gps, (v) => { $('#goal').textContent = v; });
+    this.put('goal', this.keys.words(gps), (v) => { $('#goal').textContent = v; });
     if (g.has('weapons')) this.put('guns', p.slots.join() + this.keys.pad, () => $('#guns').replaceChildren(...p.slots.map((s, i) => el('div', { title: s ? WEAPONS[s].name : '' }, el('kbd', {}, this.keys.pad ? ['RT', 'LT'][i] : ['Left', 'Right'][i]), s ? gearIcon(s) : 'Empty'))));
     const b = g.foes.find((f) => BOSSES.includes(f.kind));
     $('#boss').hidden = !g.fight || !b;
@@ -128,7 +129,7 @@ export class UI {
   }
 
   // ---- radio
-  say(who: Face | null, text: string) { if (this.wait.length < 5) this.wait.push({ who, text }); }
+  say(who: Face | null, text: string) { if (this.wait.length < 5) this.wait.push({ who, text: this.keys.words(text) }); }
   radio(key: string) { if (RADIO[key]) this.say('iris', RADIO[key]); }
   gauge(g: Gauge) { this.say('iris', GAUGES[g].line); }
   tick(dt: number) {
@@ -138,7 +139,7 @@ export class UI {
     const time = 2.2 + t.text.length * 0.045;
     this.toastFree = this.wait.length ? time * 0.75 : 1.2;
     const box = $('#toasts');
-    while (box.children.length > 1) box.firstChild!.remove();
+    while (box.children.length > (this.keys.touch ? 0 : 1)) box.firstChild!.remove();
     box.append(e);
     setTimeout(() => e.remove(), time * 1000);
   }
@@ -505,11 +506,12 @@ export class UI {
   }
 
   pause() {
+    const full = document.fullscreenEnabled && this.keys.touch, touch = 'The stick appears under your left thumb: push sideways to drive and drill, pull down to drill down. The big button on the right is the jets. Weapons aim by themselves. Buttons show up when they are useful.';
     const pads = 'Stick to move, A for jets, triggers to fire, X to talk, Y for the lamp, LB scanner, RB air, View for the map, press the left stick for the inventory.';
     const mute = () => { this.sound.mute(!this.sound.muted); try { localStorage.setItem('cold-core-mute', this.sound.muted ? '1' : ''); } catch { /* storage is off */ } this.pause(); };
     this.show('pause', '', el('div', { class: 'box', style: 'width:min(820px,100%)', role: 'dialog', 'aria-label': 'Pause' }, el('header', {}, el('h2', {}, 'Paused'), el('span', { class: 'mute' }, `World ${this.game.p.seed}`)),
-      el('div', { class: 'body two' }, el('div', {}, el('h3', { class: 'sect' }, 'Keyboard and mouse'), this.help()), el('div', {}, el('h3', { class: 'sect' }, 'Gamepad'), el('p', {}, pads), el('h3', { class: 'sect' }, 'Good to know'), el('p', {}, 'The white mark on a gauge shows what the way home costs. When the bar reaches the mark, turn around.'), el('p', { style: 'margin-top:8px' }, 'The game saves by itself every few seconds, on this device.'))),
-      el('footer', {}, btn(this.sound.muted ? 'Sound: off' : 'Sound: on', mute), btn('Title screen', () => { this.onSave(); this.title(true); }), el('p'), btn('Continue', () => this.close(), { go: true }))), () => this.close());
+      el('div', { class: 'body two' }, this.keys.touch ? el('div', {}, el('h3', { class: 'sect' }, 'Touch'), el('p', {}, touch)) : el('div', {}, el('h3', { class: 'sect' }, 'Keyboard and mouse'), this.help()), el('div', {}, !this.keys.touch && el('h3', { class: 'sect' }, 'Gamepad'), !this.keys.touch && el('p', {}, pads), el('h3', { class: 'sect' }, 'Good to know'), el('p', {}, 'The white mark on a gauge shows what the way home costs. When the bar reaches the mark, turn around.'), el('p', { style: 'margin-top:8px' }, 'The game saves by itself every few seconds, on this device.'), this.keys.touch && el('p', { style: 'margin-top:8px' }, 'For a full screen on an iPhone, use Share, then Add to Home Screen. The home screen version keeps its own saved game.'))),
+      el('footer', {}, btn(this.sound.muted ? 'Sound: off' : 'Sound: on', mute), full && btn(document.fullscreenElement ? 'Leave full screen' : 'Full screen', () => { void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); this.close(); }), btn('Title screen', () => { this.onSave(); this.title(true); }), el('p'), btn('Continue', () => this.close(), { go: true }))), () => this.close());
   }
 
   rope() {

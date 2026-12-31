@@ -8,7 +8,8 @@ import { Controls } from './input.ts';
 import { Renderer } from './render.ts';
 import { Game, idle, newProgress, type Ev } from './sim.ts';
 import { UNLOCK } from './story.ts';
-import { UI } from './ui.ts';
+import { TouchPad } from './touch.ts';
+import { gearIcon, UI } from './ui.ts';
 
 const SAVE = 'cold-core-save-1';
 const store = {
@@ -21,6 +22,11 @@ async function boot() {
   const canvas = document.querySelector('#view') as HTMLCanvasElement;
   const sound = new Sound(), keys = new Controls(canvas), ui = new UI(keys, sound), view = new Renderer(canvas);
   try { sound.muted = localStorage.getItem('cold-core-mute') === '1'; } catch { /* storage is off */ }
+
+  const pad = new TouchPad(keys);
+  const touchMode = () => { document.body.classList.toggle('touch', keys.touch); view.resize(); };
+  keys.onTouch = touchMode;
+  touchMode();
 
   let game: Game, playing = false, sinceSave = 0, warned = false, pendingDock = false, truth = false;
   const load = (): Game | null => { const s = store.get(); if (!s) return null; try { return Game.load(s); } catch (e) { console.warn('The saved game could not be read', e); return null; } };
@@ -57,6 +63,7 @@ async function boot() {
   };
 
   const hear = (e: Ev) => {
+    if (keys.touch && (e.e === 'hit' || e.e === 'boom')) navigator.vibrate?.(e.e === 'hit' ? 70 : 140);
     view.event(e, game);
     sound.event(e);
     if (e.e === 'radio') ui.radio(e.key);
@@ -91,15 +98,22 @@ async function boot() {
       if (truth && !ui.open && game.docked) { truth = false; ui.truth(); }
     } else if (!playing) { game.p.x = saved ? game.p.x : SHIP_X - 7; if (!saved) game.step(idle()); game.events = []; }
     const goal = playing ? game.goal() : null, near = run && game.ground ? game.near : null;
-    view.draw(game, dt, near ? `${keys.pad ? 'X' : keys.key('KeyE')}: ${LABEL[near]}` : null, goal && goal.x !== undefined && game.has('depth') ? { x: goal.x, y: goal.y! } : null);
+    view.draw(game, dt, near && !keys.touch ? `${keys.pad ? 'X' : keys.key('KeyE')}: ${LABEL[near]}` : null, goal && goal.x !== undefined && game.has('depth') ? { x: goal.x, y: goal.y! } : null);
+    const p = game.p;
+    pad.update({
+      on: run && keys.touch, near: near ? LABEL[near] : null, ice: game.has('oxygen') && !!p.cargo[1] && p.oxygen < game.maxOxygen - 15, scan: p.parts.scanner > 0 && p.y > 1, lamp: p.y > 20 ? p.lamp : null,
+      rope: p.y > 40 && !game.docked && p.power < game.maxPower * 0.25, cargo: game.has('cargo'), map: game.has('depth'), guns: p.slots.map((k) => (k ? gearIcon(k) : null)), gunKey: p.slots.join(),
+    });
     sound.loop(run && game.dig.dir !== null, run && game.jets, game.dig.k);
-    if (playing) { ui.hud(goal!.text.replace(/\{(\w+)\}/g, (_, k) => keys.key(k))); ui.tick(run || ui.open === 'talk' ? dt : 0); }
+    if (playing) { ui.hud(goal!.text); ui.tick(run || ui.open === 'talk' ? dt : 0); }
     requestAnimationFrame(loop);
   };
+  document.querySelector('#loading')?.remove();
   ui.title(!!saved);
   requestAnimationFrame(loop);
 
   // for tests and for the curious: open the console and type coldcore.game
   Object.assign(window, { coldcore: { get game() { return game; }, ui, view, keys, save } });
 }
+if (location.protocol.startsWith('http')) document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: './manifest.webmanifest' }));
 void boot();

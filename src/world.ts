@@ -135,17 +135,14 @@ export class World {
 
   /** Ore grows in small clusters. */
   private scatter(R: () => number, y0: number, y1: number, ground = ROCK) {
-    const { t } = this;
+    const { t } = this, here = ZONES.map((_, z) => ITEMS.map((it, k) => ({ k, cut: it.rate / (k === POD ? 1 : 2.5), ok: it.zones.includes(z) })).filter((q) => q.ok));
     for (let y = y0; y < y1 - 2; y++) {
       for (let x = 1; x < W - 1; x++) {
         if (t[y * W + x] !== ground) continue;
         const z = ground === HULL ? 4 : y1 === SALT_END ? Math.min(2, this.zone(x, y)) : 3;
         let r = R() * 100;
-        for (let k = 0; k < ITEMS.length; k++) {
-          const it = ITEMS[k];
-          if (!it.zones.includes(z)) continue;
-          const size = k === POD ? 1 : 2.5;
-          r -= it.rate / size;
+        for (const { k, cut } of here[z]) {
+          r -= cut;
           if (r > 0) continue;
           let cx = x, cy = y;
           for (let n = k === POD ? 1 : 1 + Math.floor(R() * 4); n > 0; n--) {

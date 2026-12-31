@@ -14,7 +14,7 @@ export interface Item { name: string; price: number; zones: number[]; rate: numb
 /** `rate` is the share of rock that becomes this ore, in percent. Order must match ITEMS in tools/build_art.py. */
 export const ITEMS: Item[] = [
   { name: 'Scrap alloy', price: 6, zones: [0], rate: 3.6, use: 'Bits of your own ship' },
-  { name: 'Water ice', price: 8, zones: [0, 1], rate: 1.3, use: 'Press R: 20 seconds of air' },
+  { name: 'Water ice', price: 8, zones: [0, 1], rate: 1.3, use: 'Melts into 20 seconds of air' },
   { name: 'Nickel', price: 14, zones: [0], rate: 2.4, use: 'Batteries' },
   { name: 'Airstone', price: 12, zones: [0, 1], rate: 0.9, use: 'Holds air. Rebreather' },
   { name: 'Rubber sap', price: 10, zones: [0, 1], rate: 0.4, use: 'Seals. Rebreather' },

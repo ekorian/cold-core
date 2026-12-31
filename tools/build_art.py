@@ -642,10 +642,32 @@ def scenery():
     meta['props'] = info
 
 
+def app_icons():
+    """The picture on a phone's home screen."""
+    o = Image.new('RGBA', (128, 128), rgba('#13284a'))
+    d = ImageDraw.Draw(o)
+    d.rectangle((0, 92, 128, 128), fill=rgba('#141c2c'))
+    d.ellipse((74, 14, 106, 46), fill=rgba('#2f5a86'))
+    for x in range(0, 128, 16):
+        o.alpha_composite(ramp(ROCK, THEMES['snow']).crop((224, 106, 240, 122)), (x, 86))
+    m = Image.new('RGBA', (124, CH))
+    m.alpha_composite(drill(1), (88, CH - 42))
+    ImageDraw.Draw(m).rectangle((WX, WY, WX + WW - 1, WY + WH - 1), fill=rgba('#9fd8f0'))
+    face = helmet(frames(load('gothicvania-town/bearded-idle.png'), 40))[0]
+    face = tight(face)
+    m.alpha_composite(face.crop((max(0, face.width // 2 - 9), 2, face.width // 2 + 10, 17)), (WX, WY + 1))
+    m.alpha_composite(body(0, PAINT['digger'][0]), (0, 0))
+    o.alpha_composite(m, (4, 1))
+    os.makedirs(ROOT + '/public', exist_ok=True)
+    for size in (180, 192, 512):
+        o.convert('RGB').resize((size, size), 0 if size == 512 else Image.LANCZOS).save(ROOT + f'/public/icon-{size}.png', optimize=True)
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     random.seed(1)
     for step in (tiles, items, gear, machines, people, sprites, portraits, scenery):
         step()
+    app_icons()
     json.dump(meta, open(OUT + 'meta.json', 'w'), indent=1)
     print('built', len(os.listdir(OUT)), 'files,', sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) // 1024, 'KB')

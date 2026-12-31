@@ -31,7 +31,9 @@ bun start
 | H | Rescue rope: brings you home without the cargo |
 | Esc | Pause, sound, gamepad controls |
 
-Keys follow their place on the keyboard, so on a French keyboard you drive with Q and D and fly with Z. A gamepad works too. There are no touch controls yet.
+Keys follow their place on the keyboard, so on a French keyboard you drive with Q and D and fly with Z. A gamepad works too.
+
+On a phone or tablet, a stick appears under your left thumb: push it sideways to drive and drill, pull it down to drill down. The big button on the right is the jets, and weapons aim by themselves. Landscape gives the best view.
 
 ## What is in this version
 
@@ -57,6 +59,7 @@ Planned after this: the Red Decks, the Memory Stacks and the Cold Core.
 | `src/sim.ts` | The rules of the game, without any drawing |
 | `src/render.ts`, `src/art.ts` | Drawing |
 | `src/ui.ts`, `src/style.css` | Gauges, shop, conversations, map |
+| `src/input.ts`, `src/touch.ts` | Keyboard, mouse, gamepad and touch |
 | `src/audio.ts` | Sounds, all made in code |
 | `tools/build_art.py` | Turns the packs in `art/packs` into `src/assets` |
 

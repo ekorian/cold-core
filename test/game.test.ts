@@ -3,6 +3,7 @@ import { test } from 'bun:test';
 import { BATTERY, CAMP_REPAIR, FOES, HULL, ID, ITEMS, OXYGEN, REBREATHER, SHIP_X, SILK, START, UPGRADES, W, WEAPONS, ZONES } from '../src/data.ts';
 import { Game, type Ev } from '../src/sim.ts';
 import { AIR, BRINE, DEAD, makeWorld, ORE, ROCK, World } from '../src/world.ts';
+import { RADIO } from '../src/story.ts';
 import { cave, deep, fresh, run } from './helpers.ts';
 import meta from '../src/assets/meta.json' with { type: 'json' };
 
@@ -30,6 +31,14 @@ test('data: art and numbers agree', () => {
   for (const [n] of [...REBREATHER, ...CAMP_REPAIR]) assert.ok(ID[n] !== undefined);
   for (const [n] of REBREATHER) assert.ok(ITEMS[ID[n]].zones.every((z) => z < 2), n + ' must be found above Dead Air');
   for (const u of UPGRADES) assert.ok(u.level === 1 || UPGRADES.some((q) => q.part === u.part && q.level === u.level - 1) || u.level === 2);
+});
+
+test('texts that name a key also have a version for touch', () => {
+  const all = Object.values(RADIO).join('\n') + ITEMS.map((i) => i.use).join('\n');
+  const touch = all.replace(/\[\[(.*?)\|(.*?)\]\]/g, '$2');
+  assert.ok(!/\{Key|\b[Pp]ress [A-Z]\b/.test(touch));
+  const g = fresh();
+  assert.ok(!/\{Key/.test(g.goal().text.replace(/\[\[(.*?)\|(.*?)\]\]/g, '$2')));
 });
 
 test('fights last a sensible time and Bertha costs less than half a battery', () => {

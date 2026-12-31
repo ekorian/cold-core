@@ -15,6 +15,12 @@ export class Controls {
   private padWas: boolean[] = [];
   private names = new Map<string, string>();
   pad = false;
+  /** True once the player uses a finger. Thumb stick and buttons are in touch.ts. */
+  touch = matchMedia('(pointer: coarse)').matches;
+  stick = { left: false, right: false, up: false, down: false };
+  touchJets = false;
+  touchFire: [boolean, boolean] = [false, false];
+  onTouch: () => void = () => {};
   onAction: (a: Action) => void = () => {};
   onAny: () => void = () => {};
   menuOpen: () => boolean = () => false;
@@ -22,9 +28,12 @@ export class Controls {
   constructor(canvas: HTMLCanvasElement) {
     const nav = navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } };
     nav.keyboard?.getLayoutMap?.().then((m) => { this.names = m; }).catch(() => {});
+    addEventListener('pointerdown', (e) => { const t = e.pointerType !== 'mouse'; if (t !== this.touch) { this.touch = t; this.onTouch(); } }, true);
+    addEventListener('pointerup', () => this.onAny(), true); // iPhones start sound on the way up
     addEventListener('keydown', (e) => {
       this.onAny();
       this.pad = false;
+      if (this.touch && (HOLD[e.code] || TAP[e.code])) { this.touch = false; this.onTouch(); }
       const typing = e.target instanceof HTMLInputElement;
       if (typing && e.code !== 'Escape') return;
       const a = TAP[e.code];
@@ -35,13 +44,18 @@ export class Controls {
     });
     addEventListener('keyup', (e) => this.held.delete(e.code));
     addEventListener('blur', () => this.clear());
-    canvas.addEventListener('pointermove', (e) => { this.mouse = { x: e.clientX, y: e.clientY }; });
-    canvas.addEventListener('pointerdown', (e) => { this.onAny(); this.pad = false; this.mouse = { x: e.clientX, y: e.clientY }; if (e.button === 0) this.buttons[0] = true; if (e.button === 2) this.buttons[1] = true; });
+    canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; this.mouse = { x: e.clientX, y: e.clientY }; });
+    canvas.addEventListener('pointerdown', (e) => { this.onAny(); if (e.pointerType !== 'mouse') return; this.pad = false; this.mouse = { x: e.clientX, y: e.clientY }; if (e.button === 0) this.buttons[0] = true; if (e.button === 2) this.buttons[1] = true; });
     addEventListener('pointerup', (e) => { if (e.button === 0) this.buttons[0] = false; if (e.button === 2) this.buttons[1] = false; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  clear() { this.held.clear(); this.buttons = [false, false]; }
+  clear() { this.held.clear(); this.buttons = [false, false]; this.touchJets = false; this.touchFire = [false, false]; Object.assign(this.stick, { left: false, right: false, up: false, down: false }); }
+
+  /** Texts can say one thing for the keyboard and another for touch: [[Press {KeyE}|Tap the button]]. */
+  words(text: string): string {
+    return text.replace(/\[\[(.*?)\|(.*?)\]\]/g, (_, a, b) => (this.touch ? b : a)).replace(/\{(\w+)\}/g, (_, k) => this.key(k));
+  }
 
   /** What is printed on the key, for example Z instead of W on a French keyboard. */
   key(code: string): string {
@@ -53,6 +67,11 @@ export class Controls {
   read(toWorld: (x: number, y: number) => { x: number; y: number }): Input {
     const i = idle();
     for (const c of this.held) if (HOLD[c]) i[HOLD[c]] = true;
+    if (this.touch) {
+      i.left ||= this.stick.left; i.right ||= this.stick.right; i.down ||= this.stick.down; i.up ||= this.stick.up || this.touchJets;
+      i.fire = [...this.touchFire];
+      return i;
+    }
     i.fire = [this.buttons[0], this.buttons[1]];
     i.aim = this.mouse && !this.pad ? toWorld(this.mouse.x, this.mouse.y) : null;
     const g = navigator.getGamepads?.().find((p) => p && p.connected);

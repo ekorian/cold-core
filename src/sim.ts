@@ -1411,9 +1411,9 @@ export class Game {
     const p = this.p, rooms = this.world.rooms, at = (r: RoomId) => ({ x: rooms[r].x + rooms[r].w / 2, y: rooms[r].y + rooms[r].h });
     const got = (n: string) => (p.store[ID[n]] ?? 0) + (p.cargo[ID[n]] ?? 0);
     if (!p.sold) {
-      if (Object.keys(p.cargo).length > 2 || (this.docked && Object.keys(p.store).length)) return { text: this.docked ? 'Sell your ore. Press {KeyE} at the ship' : 'Take your ore up to the ship. Hold {KeyW} for the jets', x: SHIP_X, y: 0 };
-      if (p.y < 1) return { text: this.docked ? 'Drive off the metal pad with {KeyA} or {KeyD}' : 'Hold {KeyS} to drill down' };
-      return { text: this.p.cargo && Object.keys(p.cargo).length ? 'Collect some more ore' : 'Drill into anything that glitters. {KeyA} and {KeyD} drill sideways' };
+      if (Object.keys(p.cargo).length > 2 || (this.docked && Object.keys(p.store).length)) return { text: this.docked ? 'Sell your ore. [[Press {KeyE} at the ship|Tap the yellow button]]' : 'Take your ore up to the ship. [[Hold {KeyW} for the jets|Hold the round jets button]]', x: SHIP_X, y: 0 };
+      if (p.y < 1) return { text: this.docked ? 'Drive off the metal pad with [[{KeyA} or {KeyD}|the stick, bottom left]]' : '[[Hold {KeyS}|Pull the stick down]] to drill down' };
+      return { text: this.p.cargo && Object.keys(p.cargo).length ? 'Collect some more ore' : 'Drill into anything that glitters. [[{KeyA} and {KeyD} drill|Push the stick to drill]] sideways' };
     }
     if (!p.bought) return { text: `Buy your first upgrade at the ship, from ${Math.min(...UPGRADES.map((u) => u.price))} credits`, x: SHIP_X, y: 0 };
     if (!this.reached(1)) return { text: 'Reach the Blue Shafts, around 200 m' };
