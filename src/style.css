@@ -258,4 +258,13 @@ button.card:hover:not(:disabled) { background: #22344f; }
   #touch .jets { grid-column: 3; grid-row: 1; }
   #touch .small { width: 38px; height: 38px; }
   #touch .actions { left: calc(50% - 56px); gap: 5px; }
+  #touch .use { bottom: max(7px, env(safe-area-inset-bottom)); font-size: 20px; padding: 10px 14px 9px; white-space: nowrap; } /* stays under the digger */
+  .touch #bars { gap: 3px; }
+  .touch #toasts { top: max(8px, env(safe-area-inset-top)); }
+}
+@media (orientation: landscape) and (max-height: 345px) and (max-width: 740px) {
+  #touch .use { left: calc(50% - 32px); }
+  .touch #goal, .touch #toasts { left: calc(50% - 18px); width: calc(100vw - 366px); max-width: none; }
+  .touch #goal { width: auto; max-width: calc(100vw - 366px); }
+  .touch .toast { font-size: 13px; line-height: 1.25; padding: 4px 8px 4px 5px; }
 }
