@@ -2,7 +2,7 @@
 
 A 2D digging game for the browser. You drive a digging machine, collect ore, sell it at your crashed ship, buy better parts and go deeper. It starts as a normal mining job. It does not stay one.
 
-This is the first playable version: the first 1,400 metres, about one to two hours.
+This version has the first two chapters: 2,200 metres, about two to four hours.
 
 ## Play
 
@@ -35,14 +35,16 @@ Keys follow their place on the keyboard, so on a French keyboard you drive with 
 
 ## What is in this version
 
-- Three zones: the Frost Field, the Blue Shafts and the Brine Dark. Every world is random, and a world number brings the same one back.
+- Four zones: the Frost Field, the Blue Shafts, the Brine Dark and the Bloom. Every world is random, and a world number brings the same one back.
 - An empty screen at the start. Each gauge appears the first time it matters, and stays.
-- Selling, nine upgrades, three weapons, and Dead Air, a barrier you can only pass with a Rebreather.
-- Ice crabs, shaft spiders, brine jaws, and Bertha, who can be fought or befriended.
-- Old Ambrose the gardener at 650 m, and Camp Tallow, a base you can repair.
-- Two machines, three paints and four drivers.
+- Selling, thirteen upgrades, four weapons, and two barriers that need equipment: Dead Air and the Crush.
+- Ice crabs, shaft spiders, brine jaws and hedge mages. Bertha and Old Truffle can be fought or befriended. The Old Fish has to be faced.
+- The Bloom: giant mushrooms you can bounce on, vents that carry you up, and tunnels that grow shut behind you.
+- The Great Cap, one mushroom with a whole biome inside. Some of what grows there makes you tiny, or turns gravity around.
+- Old Ambrose the gardener at 650 m, Camp Tallow, a base you can repair, and Murmur, a mushroom that learned to talk from your radio.
+- Three machines, three paints and five drivers.
 
-Planned after this: the Bloom, Hull Nine, the Red Decks, the Memory Stacks and the Cold Core.
+Planned after this: Hull Nine, the Red Decks, the Memory Stacks and the Cold Core.
 
 ## Code
 
@@ -57,7 +59,7 @@ Planned after this: the Bloom, Hull Nine, the Red Decks, the Memory Stacks and t
 | `src/audio.ts` | Sounds, all made in code |
 | `tools/build_art.py` | Turns the packs in `art/packs` into `src/assets` |
 
-`bun run check` checks the types and runs the tests. One of them is a scripted player that has to finish the game in six different worlds. `bun run art` rebuilds the pictures and needs Python 3 with Pillow.
+`bun run check` checks the types and runs the tests. One of them is a scripted player (`test/bot.ts`) that has to finish the game in six different worlds. Saved games depend on the order of `ITEMS` in `src/data.ts` and on how the existing zones are generated, so add new things at the end and keep `World.generate` as it is. `bun run art` rebuilds the pictures and needs Python 3 with Pillow.
 
 ## Credits
 

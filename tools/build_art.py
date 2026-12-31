@@ -99,6 +99,7 @@ THEMES = {
     'hard': ['#15121c', '#2e2a3a', '#565068', '#8f88a4', '#d6d0e4'],
     'amber': ['#2a0f04', '#6b2f08', '#b9650f', '#f0a92a', '#fff0a6'],
     'pink': ['#2a1420', '#6a3448', '#b8748a', '#f0bcc4', '#fff4f0'],
+    'bloom': None, 'flesh': ['#2a0f2e', '#6b2a5e', '#b0527e', '#e8a0a0', '#ffe6d2'], 'hedge': ['#0a1c1c', '#17483c', '#2f8a5a', '#8ce07a', '#f0ffc0'],
     'wood': ['#1c100c', '#4a2c1c', '#7a4c2c', '#b07a44', '#e8c088'],
 }
 
@@ -106,7 +107,7 @@ THEMES = {
 def tiles():
     sheet = Image.new('RGBA', (72 * len(THEMES), 78))
     for i, cols in enumerate(THEMES.values()):
-        sheet.alpha_composite(ramp(ROCK, cols).crop((204, 106, 276, 184)), (i * 72, 0))
+        sheet.alpha_composite((ramp(ROCK, cols) if cols else ROCK).crop((204, 106, 276, 184)), (i * 72, 0))
     save(sheet, 'tiles')
     meta['themes'] = list(THEMES)
 
@@ -125,6 +126,10 @@ ITEMS = [  # name, icon, colour (None keeps the icon as drawn)
     ('Spring steel', 'ORE', '#c4ced8'), ('Cork stone', 'I_Rock05', '#c89a62'), ('Halite', 'I_Crystal03', '#ff9a8a'),
     ('Cobalt', 'I_Rock05', '#3f63ff'), ('Lumen gland', 'I_Antidote', None), ('Manganese', 'I_Agate', '#8b7f94'),
     ('Breathless pearl', 'I_Jade', '#c9c4e6'), ('Lead', 'I_Rock05', '#98a2b8'), ('Cargo pod', 'I_Chest01', None),
+    # the Bloom. New items go at the end, because saved games remember items by their place in this list
+    ('Biogel', 'I_Bottle03', '#d66cff'), ('Neural coral', 'ORE', '#ff7fb0'), ('Seed core', 'I_Jade', '#b8ff6a'), ('Osmium', 'I_Rock05', '#6fa0e6'),
+    ('Pressed gem', 'I_Diamond', '#7fe0ff'), ('Gill plank', 'E_Wood04', None), ('Bouncecap', 'I_C_Mushroom', '#ff5a4f'), ('Shrinkcap', 'I_C_Mushroom', '#5fb4ff'),
+    ('Upcap', 'I_C_Mushroom', '#ffd23f'), ('Blackcap', 'I_C_Mushroom', '#4a4660'), ('Moonmilk', 'I_Bottle03', '#f4f1ff'), ('Truffle heart', 'I_C_Nut', None),
 ]
 
 
@@ -180,8 +185,10 @@ def gear():
         'flare': ramp(rpg('W_Gun001'), ['#1a0a0c', '#7a2418', '#d8562e', '#ffa04a', '#fff0b8']),
         'rivet': rpg('I_Cannon01'),
         'arc': ramp(rpg('I_Cannon03'), ['#0a1430', '#2a4a9c', '#5aa8f0', '#b8f0ff', '#ffffff']),
+        'frost': ramp(rpg('W_Gun003'), ['#0a2030', '#1f6a8c', '#4fc4e8', '#c0f4ff', '#ffffff']),
         'drill': mine(1, 1), 'hull': rpg('E_Metal04'), 'oxygen': rpg('P_Blue06'), 'battery': rpg('S_Thunder01'), 'cargo': mine(1, 4),
         'lamp': mine(0, 0), 'jets': rpg('S_Fire03'), 'scanner': rpg('I_Telescope'),
+        'ribs': rpg('E_Metal03'),
         'rebreather': ramp(rpg('C_Elm04'), ['#1c0f08', '#6b3a14', '#c8862e', '#ffd27a', '#fff6d8']),
     }
     sheet = Image.new('RGBA', (32 * len(G), 32))
@@ -200,6 +207,8 @@ PAINT = {
                ['#0a1630', '#1c4a8c', '#3a8ad8', '#86c8ff', '#e6f6ff']],
     'spider': [['#1a1024', '#4a2f6e', '#8a5cc4', '#c8a0f4', '#f4e6ff'], ['#0a201c', '#1f5a4a', '#3fa07c', '#9ae0b8', '#e8fff0'],
                ['#240e14', '#6a2434', '#c04a5c', '#f49aa0', '#ffe8e4']],
+    'cap': [['#2a0f14', '#8a2f34', '#d85a50', '#ffa890', '#ffeadd'], ['#0c1c2a', '#2a5a7a', '#4a9ac8', '#a0d8f0', '#f0fbff'],
+            ['#1c1430', '#4a3a78', '#8a6ac8', '#ccb0f4', '#f8f0ff']],
 }
 
 
@@ -254,6 +263,14 @@ def spider_body(i, pal):
     return o
 
 
+def cap_body(i, pal):
+    g = body(i, pal)
+    c, r = {'#2a0f14': (0, 0), '#0c1c2a': (0, 1), '#1c1430': (0, 2)}[pal[0]]
+    top = shroom(c, r, 97, 98, 64, 95).crop((0, 0, 64, 15))
+    g.alpha_composite(top, (66 - top.width // 2, CH - 69))
+    return g
+
+
 def drill(k, cols=('#f3f8fc', '#b9c5d2', '#74829a', '#3b4256')):
     o = Image.new('RGBA', (34, 30))
     d = ImageDraw.Draw(o)
@@ -272,8 +289,8 @@ def drill(k, cols=('#f3f8fc', '#b9c5d2', '#74829a', '#3b4256')):
 
 
 def machines():
-    kinds = {'digger': body, 'spider': spider_body}
-    sheet = Image.new('RGBA', (CW * 4, CH * 6))
+    kinds = {'digger': body, 'spider': spider_body, 'cap': cap_body}
+    sheet = Image.new('RGBA', (CW * 4, CH * 3 * len(kinds)))
     for j, (k, fn) in enumerate(kinds.items()):
         for v in range(3):
             for i in range(4):
@@ -332,6 +349,17 @@ def ambrose():
     return r
 
 
+def witch():
+    im, r = Image.open(PACKS + 'witch/mio_run.gif'), []
+    for i in range(im.n_frames):
+        im.seek(i)
+        f = im.convert('RGBA')
+        f = f.resize((int(f.width * .62), int(f.height * .62)), Image.LANCZOS)
+        f.putalpha(f.getchannel('A').point(lambda v: 255 if v > 120 else 0))
+        r.append(f)
+    return r
+
+
 def people():
     town = 'gothicvania-town/'
     drivers = {
@@ -339,6 +367,7 @@ def people():
         'explorer': frames(load(town + 'hat-man-idle.png'), 39),
         'weaver': [hue(f, -70, .85, 1.05) for f in frames(load(town + 'woman-idle.png'), 37)],
         'diver': diver(),
+        'witch': witch(),
     }
     sheet, info = Image.new('RGBA', (64 * 4, 56 * len(drivers))), {}
     for j, (k, fr) in enumerate(drivers.items()):
@@ -358,14 +387,22 @@ def sprites():
     crab = [ramp(f, ['#0b1530', '#2a5c9c', '#79c3ea', '#e6fbff']) for f in frames(load('warped-caves/crab-walk.png'), 48)]
     gn = load('gnomes/gnome-red_hat.png')
     amb = ambrose()
+    mage = load('mages-rework/mage-light.png')
     S = {
         'crab': same_box(crab), 'spider': same_box(spider), 'fish': same_box(fish),
         'bertha': [f.resize((f.width * 3, f.height * 3), 0) for f in same_box([hue(f, -60, 1.1, 1.1) for f in spider])],
         'ambrose': [a for a, _ in amb],
+        'oldfish': [double(f) for f in same_box(fish)],
+        'mage': same_box([mage.crop((x * 24, 32, x * 24 + 24, 64)) for x in (0, 1, 2, 1)]),
+        'truffle': [shroom(0, 0, 162, 98, 96, 95)],
+        'murmur': [shroom(2, 0, 97, 98, 64, 95)],
+        'capling': [double(shroom(c, r, 48, 110, 16, 18)) for c, r in ((0, 0), (0, 1), (0, 2))],
         'gnome': same_box([gn.crop((c * 48, 64, c * 48 + 48, 128)) for c in range(3)]),
     }
     y, info = 0, {}
     for k, v in S.items():
+        if k == 'capling':
+            v[:] = [pad(f, 32, 32) for f in v]
         info[k] = [y, v[0].width, v[0].height, len(v)]
         y += v[0].height + 1
     at = Image.new('RGBA', (max(v[0].width * len(v) for v in S.values()), y))
@@ -374,6 +411,13 @@ def sprites():
             at.alpha_composite(f, (i * f.width, info[k][0]))
     save(at, 'sprites')
     meta['sprites'], meta['hat'] = info, [h for _, h in amb]
+
+
+def pad(f, w, h):
+    o = Image.new('RGBA', (w, h))
+    f = f.crop((0, 0, min(w, f.width), min(h, f.height)))
+    o.alpha_composite(f, ((w - f.width) // 2, h - f.height))
+    return o
 
 
 def iris():
@@ -399,7 +443,8 @@ def portraits():
     face = load('cyberpunk-portraits/Cyber_Faces_001.png').crop((0, 96, 96, 192))
     spider = hue(load('gothicvania-swamp/spider1.png'), -60, 1.1, 1.1)
     fish = frames(load('underwater-diving/fish-big.png'), 54)[0]
-    P = {'iris': iris(), 'okonjo': face, 'ambrose': pic(ambrose()[6][0], '#2f5a4a', 3, 14), 'bertha': pic(spider, '#123a75', 3, 20), 'fish': pic(fish, '#0f3238', 1.7, 18)}
+    P = {'iris': iris(), 'okonjo': face, 'ambrose': pic(ambrose()[6][0], '#2f5a4a', 3, 14), 'bertha': pic(spider, '#123a75', 3, 20), 'fish': pic(fish, '#0f3238', 1.7, 18),
+         'murmur': pic(shroom(2, 0, 97, 98, 64, 95), '#4a1c66', 1.4, 14), 'truffle': pic(shroom(0, 0, 162, 98, 96, 95), '#3a1430', 1, 16)}
     sheet = Image.new('RGBA', (96 * len(P), 96), rgba('#142131'))
     for i, p in enumerate(P.values()):
         sheet.alpha_composite(p.convert('RGBA'), (i * 96, 0))
@@ -416,6 +461,10 @@ def keyed(im):
             if k[3] and q[x, y] == k:
                 q[x, y] = (0, 0, 0, 0)
     return tight(im)
+
+
+def shroom(c, r, x, y, w, h):
+    return keyed(load('platshrooms/platshrooms.png').crop((x + 256 * c, y + 192 * r, x + w + 256 * c, y + h + 192 * r)))
 
 
 def flower_heads():
@@ -464,11 +513,16 @@ def scenery():
     save(sea, 'back1')
     save(dim(ramp(sea, ['#0a2430', '#124a55', '#2f8a86']), .75), 'back2')
     save(garden_back(), 'garden')
+    glow, wood = load('warped-caves/background.png').resize((272, 176), 0), load('warped-caves/middleground.png')
+    glow.alpha_composite(wood)
+    bloom = Image.new('RGBA', (272, 352))
+    bloom.alpha_composite(glow, (0, 0))
+    bloom.alpha_composite(glow.transpose(Image.FLIP_TOP_BOTTOM), (0, 176))
+    save(dim(bloom, .62), 'back3')
     cliffs = load('magic-cliffs/tileset.png')
     town = 'gothicvania-town/'
     ship = double(tight(load('sideview-sci-fi/spaceship-unit.png').crop((0, 0, 106, 77))))
     ship = ramp(ship, ['#1a2230', '#4a5c70', '#94a8bc', '#e4eef6'], 1, lambda r, g, b: r > g and r > b).rotate(-5, resample=0, expand=True)
-    shroom = lambda c, r, x, y, w, h: keyed(load('platshrooms/platshrooms.png').crop((x + 256 * c, y + 192 * r, x + w + 256 * c, y + h + 192 * r)))
     plate = load('sideview-sci-fi/another-world-tileset.png')
     panel = Image.new('RGBA', (32, 32))
     panel.alpha_composite(plate.crop((112, 32, 144, 64)))
@@ -483,9 +537,14 @@ def scenery():
         'plate': ramp(panel, steel), 'platetop': ramp(pan, steel), 'icicle': ic((160, 48, 176, 72), 'ice'),
         'web': web(64), 'flowers': flower_heads(), 'water': ramp(ROCK.crop((352, 48, 368, 80)), ['#0d3a44', '#1a6a70', '#4fb0a8', '#c8fff0']),
     }
-    for th, i in (('snow', 0), ('ice', 1), ('salt', 2), ('pink', 3)):
-        P[f'bush{i}'] = ramp(tight(load('warped-caves/plant-small.png')), THEMES[th][1:])
-        P[f'plant{i}'] = ramp(tight(load('warped-caves/plant-big.png')), THEMES[th][1:])
+    for i, (c, r) in enumerate(((0, 1), (0, 2), (1, 0), (1, 1))):
+        P[f'big{i}'] = shroom(c, r, 162, 98, 96, 95)
+        P[f'mid{i}'] = shroom(c, r, 97, 98, 64, 95)
+    P['pad'] = shroom(0, 0, 37, 146, 30, 47)
+    for th, i in (('snow', 0), ('ice', 1), ('salt', 2), ('bloom', 3)):
+        for n, f in (('bush', 'plant-small'), ('plant', 'plant-big')):
+            a = tight(load(f'warped-caves/{f}.png'))
+            P[f'{n}{i}'] = ramp(a, THEMES[th][1:]) if THEMES[th] else a
     x, y, row, info, W = 0, 0, 0, {}, 512
     for k, v in sorted(P.items(), key=lambda t: -t[1].height):
         if x + v.width > W:

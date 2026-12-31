@@ -45,7 +45,7 @@ async function boot() {
 
   const use = () => {
     const n = game.near;
-    if (n === 'ship') { if (game.ground) ui.ship('sell'); } else if (n === 'garden') ui.ambrose(); else if (n === 'bertha') ui.bertha(); else if (n === 'camp') ui.camp(); else if (n === 'locker') game.openLocker();
+    if (n === 'ship') { if (game.ground) ui.ship('sell'); } else if (n === 'garden') ui.ambrose(); else if (n === 'bertha') ui.bertha(); else if (n === 'camp') ui.camp(); else if (n === 'murmur') ui.murmur(); else if (n === 'truffle') ui.truffle(); else if (n === 'locker') game.openLocker();
   };
   keys.onAction = (a) => {
     if (ui.open) { ui.back(); return; }
@@ -62,10 +62,10 @@ async function boot() {
     if (e.e === 'radio') ui.radio(e.key);
     else if (e.e === 'gauge') ui.gauge(e.g);
     else if (e.e === 'note') ui.say(null, e.text);
-    else if (e.e === 'unlock') { ui.say(null, UNLOCK[e.id]); save(); } else if (e.e === 'bertha') { if (e.what === 'meet') ui.bertha(true); else { ui.berthaBeaten(); save(); } } else if (e.e === 'dead') { view.snap(game); ui.printed(e.why); save(); } else if (e.e === 'end') { ui.theEnd(); save(); } else if (e.e === 'dock') pendingDock = true;
+    else if (e.e === 'unlock') { ui.say(null, UNLOCK[e.id]); save(); } else if (e.e === 'boss') { ui.boss(e.kind, e.what); save(); } else if (e.e === 'dead') { view.snap(game); ui.printed(e.why); save(); } else if (e.e === 'end') { ui.theEnd(); save(); } else if (e.e === 'dock') pendingDock = true;
   };
 
-  const LABEL = { ship: 'Open the ship', garden: 'Talk to Old Ambrose', bertha: 'Talk to Bertha', camp: 'Camp Tallow', locker: 'Open the locker' };
+  const LABEL = { ship: 'Open the ship', garden: 'Talk to Old Ambrose', bertha: 'Talk to Bertha', camp: 'Camp Tallow', murmur: 'Talk to Murmur', truffle: 'Talk to Old Truffle', locker: 'Open the locker' };
   let last = performance.now(), left = 0;
   const loop = (now: number) => {
     const dt = Math.min(0.1, (now - last) / 1000);

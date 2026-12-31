@@ -68,7 +68,12 @@ export class Sound {
     else if (e.e === 'puff') this.noise(1600, 0.25, 0.2, 200);
     else if (e.e === 'boom') { this.noise(700, 0.9, 0.7, 50); this.tone(110, 30, 0.7, 0.4, 'sine'); }
     else if (e.e === 'thud') { this.noise(300, 0.3, 0.6, 60); this.tone(80, 34, 0.3, 0.4, 'sine'); }
-    else if (e.e === 'shot') e.w === 'flare' ? this.noise(2400, 0.35, 0.22, 400) : e.w === 'rivet' ? this.tone(420, 90, 0.09, 0.2) : this.tone(1400, 200, 0.18, 0.14, 'sawtooth');
+    else if (e.e === 'shot') e.w === 'flare' ? this.noise(2400, 0.35, 0.22, 400) : e.w === 'rivet' ? this.tone(420, 90, 0.09, 0.2) : e.w === 'frost' ? this.noise(5200, 0.3, 0.2, 1800) : this.tone(1400, 200, 0.18, 0.14, 'sawtooth');
+    else if (e.e === 'bounce') this.tone(180, 620, 0.22, 0.2, 'sine');
+    else if (e.e === 'cast') this.chime([1046, 1174, 1318, 1568], 0.12, 0.06);
+    else if (e.e === 'grow' && e.hedge) this.noise(1200, 0.3, 0.25, 300);
+    else if (e.e === 'splash') this.noise(1400, 0.5, 0.4, 120);
+    else if (e.e === 'lake') { this.noise(500, 1.6, 0.7, 40); this.tone(70, 26, 1.4, 0.4, 'sine'); }
     else if (e.e === 'gauge') this.chime([523, 659, 784]);
     else if (e.e === 'unlock') this.chime([523, 659, 784, 1046, 1318], 0.09);
     else if (e.e === 'radio') this.chime([880, 740], 0.07, 0.06);

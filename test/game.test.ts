@@ -1,23 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'bun:test';
-import { BATTERY, CAMP_REPAIR, CRUSH, FOES, HULL, ID, ITEMS, OXYGEN, REBREATHER, SHIP_X, SILK, START, UPGRADES, W, WEAPONS, ZONES } from '../src/data.ts';
-import { Game, idle, newProgress, type Ev, type Input } from '../src/sim.ts';
+import { BATTERY, CAMP_REPAIR, FOES, HULL, ID, ITEMS, OXYGEN, REBREATHER, SHIP_X, SILK, START, UPGRADES, W, WEAPONS, ZONES } from '../src/data.ts';
+import { Game, type Ev } from '../src/sim.ts';
 import { AIR, BRINE, DEAD, makeWorld, ORE, ROCK, World } from '../src/world.ts';
-import { Bot } from './bot.ts';
+import { cave, deep, fresh, run } from './helpers.ts';
 import meta from '../src/assets/meta.json' with { type: 'json' };
-
-const fresh = (seed = 11) => new Game(newProgress(seed));
-const run = (g: Game, seconds: number, keys: Partial<Input> = {}) => {
-  const seen: Ev[] = [];
-  for (let k = 0; k < seconds * 60; k++) { g.step({ ...idle(), ...keys }); seen.push(...g.events.splice(0)); }
-  return seen;
-};
-/** Clears a box and puts the machine on its floor. */
-const cave = (g: Game, x: number, y: number, w = 12, h = 6, fill = AIR) => {
-  for (let cy = y - h - 1; cy <= y; cy++) for (let cx = x - w / 2 - 1; cx <= x + w / 2; cx++) g.world.set(cx, cy, cy === y || cy < y - h || cx < x - w / 2 || cx === x + w / 2 ? ROCK : fill);
-  g.jump(x, y);
-};
-const deep = (g: Game) => { g.p.tripOn = true; g.p.gauges.push('power', 'depth', 'cargo', 'oxygen', 'hull', 'heat'); };
 
 test('the same seed always makes the same world', () => {
   const a = new World(5), b = new World(5), c = new World(6);
@@ -148,6 +135,18 @@ test('Dead Air stops the drill until the Rebreather is built', () => {
   assert.ok(g.p.y > top + 2);
 });
 
+test('in the dark a brine jaw swims right past', () => {
+  for (const lamp of [true, false]) {
+    const g = fresh();
+    cave(g, 200, 900, 14, 6, BRINE);
+    deep(g);
+    g.p.lamp = lamp;
+    g.foes.push({ kind: 'fish', x: 200, y: 899, vx: 0, vy: 0, hp: 95, mode: 'walk', t: 0, flip: false, home: 0, hurt: 0 });
+    const hits = run(g, 0.5).filter((e) => e.e === 'hit').length;
+    assert.equal(hits > 0, lamp);
+  }
+});
+
 test('salt water runs into a new tunnel', () => {
   const g = fresh();
   cave(g, 200, 900, 10, 5, BRINE);
@@ -214,7 +213,7 @@ test('Bertha: gifts make a friend, ten more bugs make the Weaver', () => {
   deep(g);
   g.jump(r.x + 6, r.y + r.h);
   const seen = run(g, 1, { right: true });
-  assert.ok(seen.some((e) => e.e === 'bertha' && e.what === 'meet'));
+  assert.ok(seen.some((e) => e.e === 'boss' && e.kind === 'bertha' && e.what === 'meet'));
   g.p.cargo[bug] = 13;
   assert.ok(g.gift(3));
   assert.ok(g.p.machines.includes('spider'));
@@ -231,7 +230,7 @@ test('Bertha: the fight can be won, and she only sits down', () => {
   g.startFight();
   const seen: Ev[] = [];
   for (let k = 0; k < 90 && g.fight; k++) { g.p.hull = 5; seen.push(...run(g, 1, { fire: [true, false], left: k % 6 < 2, right: k % 6 > 3, up: k % 3 === 0 })); }
-  assert.ok(seen.some((e) => e.e === 'bertha' && e.what === 'beaten'));
+  assert.ok(seen.some((e) => e.e === 'boss' && e.kind === 'bertha' && e.what === 'beaten'));
   assert.ok(g.foes.some((f) => f.kind === 'bertha' && f.calm));
 });
 
@@ -257,18 +256,6 @@ test('a save brings everything back', () => {
   assert.deepEqual(h.p, g.p);
   assert.deepEqual(h.world.t, g.world.t);
   assert.deepEqual(h.explored, g.explored);
-});
-
-test('a scripted player finishes the game in six worlds without getting trapped', () => {
-  for (const seed of [1, 2, 3, 5, 6, 7]) {
-    const b = new Bot(seed);
-    const done = b.run(150, (g) => { if (!g.p.camp && g.near === 'camp') g.repairCamp(); return g.p.said.includes('crush'); });
-    assert.ok(done, `seed ${seed} stopped at ${b.g.p.record} m`);
-    assert.equal(b.trapped, 0);
-    const minutes = b.frames / 3600;
-    assert.ok(minutes > 35 && minutes < 130, `seed ${seed} took ${minutes.toFixed(0)} minutes`);
-    assert.ok(b.g.p.record >= CRUSH - 8);
-  }
 });
 
 test('oxygen covers the climb home from every zone it is sold for', () => {

@@ -1,10 +1,10 @@
 import {
-  BATTERY, CAMP_REPAIR, CLIMB, CRUSH, DRAW, DRILL_DMG, FOES, GIFT, H, HULL, ICE_AIR, ID, ITEMS, LAMP, LAST_BREATH, OXYGEN, PER_SLOT, POD,
-  REBREATHER, SHIP_X, SILK, SLOTS, START, UPGRADES, W, WEAPONS, ZONES,
+  BATTERY, CAMP_REPAIR, CLIMB, DRAW, DRILL_DMG, FISH, FOES, GIFT, H, HULL, ICE_AIR, ID, ITEMS, LAMP, LAST_BREATH, OXYGEN, PER_SLOT, POD,
+  MACHINES, REBREATHER, RIBS, SHIP_X, SILK, SLOTS, START, TREAT, UPGRADES, W, WALL, WEAPONS, WORDS, ZONES,
   type DriverId, type Gauge, type Kind, type MachineId, type Mood, type Part, type Upgrade, type WeaponId,
 } from './data.ts';
 import { hash } from './rng.ts';
-import { AIR, BRINE, bytesToText, DEAD, GATE_THICK, isOre, isSolid, makeWorld, ORE, PLATE, PRESS, ROCK, SOIL, textToBytes, World, type RoomId } from './world.ts';
+import { AIR, BRINE, bytesToText, DEAD, FLESH, GATE_THICK, GROWTH, HEDGE, isOre, isSoft, isSolid, makeWorld, ORE, PLATE, PRESS, ROCK, SOIL, textToBytes, World, type Room, type RoomId } from './world.ts';
 
 export interface Input {
   left: boolean; right: boolean; up: boolean; down: boolean;
@@ -17,9 +17,11 @@ export const idle = (): Input => ({ left: false, right: false, up: false, down: 
 export type Bag = Record<number, number>;
 export interface Wreck { x: number; y: number; copy: number; bag: Bag }
 export interface Foe {
-  kind: Kind; x: number; y: number; vx: number; vy: number; hp: number; mode: string; t: number; flip: boolean; home: number; hurt: number; calm?: boolean;
+  kind: Kind; x: number; y: number; vx: number; vy: number; hp: number; mode: string; t: number; flip: boolean; home: number; hurt: number; calm?: boolean; frozen?: number;
 }
-export interface Shot { kind: 'flare' | 'rivet'; x: number; y: number; vx: number; vy: number; t: number; stuck: boolean }
+export interface Shot { kind: 'flare' | 'rivet' | 'frost'; x: number; y: number; vx: number; vy: number; t: number; stuck: boolean }
+/** Something thrown at the player. */
+export interface Bolt { x: number; y: number; vx: number; vy: number; t: number; kind: 'spark' | 'spore' }
 export interface Loose { x: number; y: number; vy: number; id: number }
 export interface Icicle { x: number; y: number; vy: number; t: number }
 
@@ -27,7 +29,7 @@ export type Ev =
   | { e: 'dug'; x: number; y: number; t: number } | { e: 'ore'; x: number; y: number; id: number } | { e: 'clink'; x: number; y: number }
   | { e: 'hit' } | { e: 'puff'; x: number; y: number; big?: boolean } | { e: 'boom'; x: number; y: number } | { e: 'shot'; w: WeaponId }
   | { e: 'arc'; pts: { x: number; y: number }[] } | { e: 'gauge'; g: Gauge } | { e: 'radio'; key: string } | { e: 'note'; text: string }
-  | { e: 'unlock'; id: MachineId | DriverId } | { e: 'bertha'; what: 'meet' | 'beaten' } | { e: 'dead'; why: string } | { e: 'dock' } | { e: 'end' }
+  | { e: 'unlock'; id: MachineId | DriverId } | { e: 'boss'; kind: Kind; what: 'meet' | 'beaten' } | { e: 'grow'; x: number; y: number; hedge: boolean } | { e: 'bounce' } | { e: 'cast' } | { e: 'lake' } | { e: 'dead'; why: string } | { e: 'dock' } | { e: 'end' }
   | { e: 'thud' } | { e: 'click' } | { e: 'splash' } | { e: 'ice' };
 
 /** Everything that is kept between sessions, apart from the dug blocks. */
@@ -37,9 +39,11 @@ export interface Progress {
   look: { m: MachineId; v: number; d: DriverId }; cargo: Bag; store: Bag; wrecks: Wreck[]; market: Bag; record: number; said: string[]; mood: Mood;
   trips: number; tea: number; bertha: 'new' | 'friend'; bugs: number; plants: { id: number; trip: number }[]; grown: ('lamp' | 'beetle')[]; pods: number; sold: number; bought: number;
   x: number; y: number; oxygen: number; power: number; hull: number; lamp: boolean; tripOn: boolean;
+  /** Which world generator made this save. 1 knew only the first three zones. */
+  gen: number; ribs: boolean; fish: boolean; fishHp: number; lake: Room | null; words: number[]; truffle: 'new' | 'friend'; pads: [number, number][]; healed: boolean; beans: boolean;
 }
+export const BOSSES: Kind[] = ['bertha', 'oldfish', 'truffle'];
 
-const HW = 0.92, TALL = 1.84; // half width and height of the machine in blocks
 const DT = 1 / 60;
 const EPS = 1e-6;
 
@@ -49,6 +53,7 @@ export function newProgress(seed: number): Progress {
     machines: ['digger'], drivers: ['miner'], look: { m: 'digger', v: 0, d: 'miner' }, cargo: {}, store: {}, wrecks: [], market: {}, record: 0, said: [], mood: 'calm',
     trips: 0, tea: -1, bertha: 'new', bugs: 0, plants: [], grown: [], pods: 0, sold: 0, bought: 0,
     x: SHIP_X, y: 0, oxygen: OXYGEN[1], power: BATTERY[1], hull: HULL[1], lamp: true, tripOn: false,
+    gen: 2, ribs: false, fish: false, fishHp: FOES.oldfish.hp, lake: null, words: [], truffle: 'new', pads: [], healed: false, beans: false,
   };
 }
 
@@ -60,25 +65,34 @@ export class Game {
   foes: Foe[] = [];
   shots: Shot[] = [];
   loose: Loose[] = [];
+  bolts: Bolt[] = [];
+  /** Seconds left of a shrinkcap and of an upcap. */
+  tiny = 0; flip = 0;
+  private grow = new Map<number, number>();
   ice: Icicle[] = [];
   vx = 0; vy = 0; face = 1; ground = true; time = 0;
   /** Current digging: which way, how far along, and what blocks. */
-  dig: { dir: 'down' | 'side' | null; k: number; cells: [number, number][] } = { dir: null, k: 0, cells: [] };
+  dig: { dir: 'down' | 'side' | 'up' | null; k: number; cells: [number, number][] } = { dir: null, k: 0, cells: [] };
   jets = false; hover = 4; wet = false; climbing = false;
   safe = 0; wrap: { foe: Foe; shakes: number; last: number; t: number } | null = null;
   gasp = 0; freeze = 0; slow = 0;
   wait: [number, number] = [0, 0];
-  fight = false; berthaMet = false;
+  fight = false; private met = new Set<Kind>();
   scan: { x: number; y: number; id: number } | null = null;
   private seen = new Set<number>();
   private hint = 0; private shook = new Set<number>();
 
   constructor(p: Progress, dug?: string, explored?: string) {
-    this.p = p;
+    const old = p.gen === undefined, base = newProgress(p.seed);
+    this.p = p = { ...base, ...p, parts: { ...base.parts, ...p.parts }, gen: 2 };
     this.world = makeWorld(p.seed);
     p.seed = this.world.seed;
-    if (dug) this.world.unpack(dug);
+    if (dug) this.world.unpack(dug, old);
     if (explored) this.explored.set(textToBytes(explored).subarray(0, this.explored.length));
+    for (const [x, y] of p.pads) this.world.deco[y * W + x] = 9;
+    if (p.lake) this.clearLake(p.lake);
+    if (old && p.y > FISH - 4) this.goHome();
+    if (this.box(p.x, p.y) && !this.makeRoom()) this.goHome();
     this.reveal();
   }
 
@@ -92,20 +106,24 @@ export class Game {
   }
 
   // ---- numbers that depend on parts and skins
+  /** Half the width, and the height, in blocks. */
+  get hw() { return this.tiny > 0 ? 0.45 : 0.92; }
+  get tall() { return this.tiny > 0 ? 0.9 : 1.84; }
   get zone() { return this.world.zone(this.p.x, this.p.y); }
   get depth() { return Math.max(0, Math.round(this.p.y)); }
-  get maxHull() { return HULL[this.p.parts.hull] - (this.p.look.m === 'spider' ? 1 : 0) + (this.p.soup ? 1 : 0); }
+  get maxHull() { return HULL[this.p.parts.hull] - (this.p.look.m === 'spider' ? 1 : 0) + (this.p.soup ? (this.p.beans ? 2 : 1) : 0); }
   get maxOxygen() { return OXYGEN[this.p.parts.oxygen] + (this.p.look.d === 'diver' ? 60 : 0); }
   get maxPower() { return BATTERY[this.p.parts.battery]; }
   get maxSlots() { return SLOTS[this.p.parts.cargo]; }
   get usedSlots() { return Object.values(this.p.cargo).reduce((a, n) => a + Math.ceil(n / PER_SLOT), 0); }
   get lampReach() { return (LAMP[this.p.parts.lamp] + (this.p.grown.includes('lamp') ? 2 : 0)) * (this.p.power > 0 ? 1 : 0.5); }
   get climb() { return CLIMB[this.p.parts.jets]; }
-  get heatDraw() { return this.has('heat') && this.p.y > 20 && this.p.mood !== 'warm' ? ZONES[this.zone].heat : 0; }
+  get heatDraw() { return this.has('heat') && this.p.y > 20 && this.p.mood !== 'warm' ? ZONES[this.zone].heat * (this.p.look.m === 'cap' ? 1.5 : 1) : 0; }
   get docked() { return this.p.y < 0.5 && Math.abs(this.p.x - SHIP_X) < 9; }
   /** What the climb to the nearest refill costs, as a share of each full gauge. Shown as a mark on the bars. */
   get home() {
-    const c = this.world.rooms.camp, far = this.p.camp && this.p.y > c.y ? this.p.y - c.y - c.h : this.p.y;
+    const { camp, murmur } = this.world.rooms, y = this.p.y;
+    const far = this.p.words.length >= 3 && y > murmur.y ? y - murmur.y - murmur.h : this.p.camp && y > camp.y ? y - camp.y - camp.h : y;
     const t = Math.max(0, far) / Math.min(this.climb, this.zone === 2 ? 8 : 99) * 1.2 + (far > 20 ? 4 : 0);
     return { oxygen: Math.min(1, t / this.maxOxygen), power: Math.min(1, (t * (DRAW.idle + DRAW.jets + this.heatDraw)) / this.maxPower) };
   }
@@ -120,10 +138,10 @@ export class Game {
   }
 
   /** The closest thing the E key works on. */
-  get near(): 'ship' | 'garden' | 'bertha' | 'camp' | 'locker' | null {
+  get near(): 'ship' | RoomId | null {
     if (this.docked) return 'ship';
     const r = this.world.inRoom(this.p.x, this.p.y - 0.5);
-    if (r === 'bertha') return this.fight || !this.foes.some((f) => f.kind === 'bertha' && Math.abs(f.x - this.p.x) < 7) ? null : r;
+    if (r === 'bertha' || r === 'truffle') return this.fight || !this.foes.some((f) => f.kind === r && Math.abs(f.x - this.p.x) < 7) ? null : r;
     if (r === 'locker') return this.p.drivers.includes('diver') ? null : r;
     return r;
   }
@@ -133,6 +151,8 @@ export class Game {
     this.time += DT;
     this.pushing = i.left || i.right;
     this.safe = Math.max(0, this.safe - DT);
+    this.flip = Math.max(0, this.flip - DT);
+    if (this.tiny > 0 && (this.tiny -= DT) <= 0) { this.tiny = 0; if (this.box(this.p.x, this.p.y) && !this.makeRoom()) this.tiny = 1; }
     this.slow = Math.max(0, this.slow - DT);
     this.wait = [Math.max(0, this.wait[0] - DT), Math.max(0, this.wait[1] - DT)];
     const x0 = this.p.x, y0 = this.p.y;
@@ -144,12 +164,29 @@ export class Game {
     this.stepShots();
     this.stepIce();
     this.stepLoose();
+    this.stepBolts();
+    this.regrow();
     if (Math.floor(x0) !== Math.floor(this.p.x) || Math.floor(y0) !== Math.floor(this.p.y)) { this.reveal(); this.milestones(); }
   }
 
+  /** Growing back in a tight spot: the ground gives in first, if the drill could break it. */
+  private makeRoom(): boolean {
+    const p = this.p, w = this.world, list: [number, number][] = [];
+    p.x = Math.max(this.hw, Math.min(W - this.hw, p.x));
+    for (const x of [p.x, Math.round(p.x)]) {
+      list.length = 0;
+      for (let cy = Math.floor(p.y - this.tall + EPS); cy <= Math.floor(p.y - EPS); cy++) for (let cx = Math.floor(x - this.hw + EPS); cx <= Math.floor(x + this.hw - EPS); cx++) if (w.solid(cx, cy)) list.push([cx, cy]);
+      if (list.some(([a, b]) => this.hardness(a, b) > p.parts.drill + 1)) continue;
+      p.x = x;
+      for (const [a, b] of list) this.open(a, b);
+      return true;
+    }
+    return false;
+  }
+
   private box(x: number, y: number): boolean {
-    for (let cy = Math.floor(y - TALL + EPS); cy <= Math.floor(y - EPS); cy++) {
-      for (let cx = Math.floor(x - HW + EPS); cx <= Math.floor(x + HW - EPS); cx++) if (this.world.solid(cx, cy)) return true;
+    for (let cy = Math.floor(y - this.tall + EPS); cy <= Math.floor(y - EPS); cy++) {
+      for (let cx = Math.floor(x - this.hw + EPS); cx <= Math.floor(x + this.hw - EPS); cx++) if (this.world.solid(cx, cy)) return true;
     }
     return false;
   }
@@ -166,19 +203,23 @@ export class Game {
     const drag = (p.look.d === 'diver' && !this.wet ? 0.85 : 1) * (p.look.d === 'weaver' ? 0.92 : 1) * (this.wet && p.look.d !== 'diver' ? 0.65 : 1) * (this.slow > 0 || this.wrap ? 0.4 : 1);
 
     // where the drill points
-    let want: 'down' | 'side' | null = null;
+    const up = this.flip > 0; // an upcap: the ceiling is the floor
+    let want: 'down' | 'side' | 'up' | null = null;
     if (!this.wrap && powered) {
-      if (i.down && !i.up && this.ground) want = 'down';
+      if (i.down && !i.up && this.ground) want = up ? 'up' : 'down';
       else if (dir && wall(dir) && (this.ground || i.up || this.wet || this.hovering(i))) want = 'side';
+      else if (i.up && !up && this.box(p.x, p.y - 0.04) && this.gap(p.y - 0.04) === null) want = 'up';
     }
     const cells: [number, number][] = [];
-    if (want === 'down') {
-      const c = Math.max(0, Math.min(W - 2, Math.round(p.x) - 1)), r = Math.floor(p.y + 0.05);
-      for (const cx of [c, c + 1]) if (w.solid(cx, r)) cells.push([cx, r]);
+    const mid = this.tiny > 0 ? Math.floor(p.x) + 0.5 : Math.max(1, Math.min(W - 1, Math.round(p.x)));
+    if (want === 'down' || want === 'up') {
+      const r = want === 'down' ? Math.floor(p.y + 0.05) : Math.floor(p.y - this.tall - 0.05);
+      for (const cx of this.tiny > 0 ? [mid - 0.5] : [mid - 1, mid]) if (w.solid(cx, r)) cells.push([cx, r]);
+      if (want === 'up' && !up && p.parts.drill < 4 && !cells.every(([a, b]) => isSoft(w.get(a, b)))) cells.length = 0;
     } else if (want === 'side') {
-      const c = Math.floor(p.x + dir * (HW + 0.1)), r = Math.floor(p.y - 0.05);
-      for (const cy of [r, r - 1]) if (w.solid(c, cy)) cells.push([c, cy]);
-      if (Math.floor(p.y - TALL + EPS) < r - 1 && w.solid(c, r - 2)) cells.push([c, r - 2]);
+      const c = Math.floor(p.x + dir * (this.hw + 0.1)), r = Math.floor(p.y - 0.05);
+      for (const cy of this.tiny > 0 ? [r] : [r, r - 1]) if (w.solid(c, cy)) cells.push([c, cy]);
+      if (Math.floor(p.y - this.tall + EPS) < r - 1 && w.solid(c, r - 2)) cells.push([c, r - 2]);
     }
     const same = cells.length > 0 && this.dig.dir === want && this.dig.cells.some(([a, b]) => cells.some(([c, d]) => a === c && b === d));
     if (!same) this.dig = { dir: cells.length ? want : null, k: 0, cells };
@@ -189,13 +230,15 @@ export class Game {
     const speed = 6.5 * drag;
     const target = this.dig.dir ? 0 : dir * speed;
     this.vx += Math.max(-0.9, Math.min(0.9, target - this.vx));
-    if (this.dig.dir === 'down') { const c = Math.max(1, Math.min(W - 1, Math.round(p.x))); this.vx = Math.max(-3, Math.min(3, (c - p.x) * 10)); }
+    if (this.dig.dir === 'down' || this.dig.dir === 'up') this.vx = Math.max(-3, Math.min(3, (mid - p.x) * 10));
 
     // up and down
     const legs = p.look.m === 'spider' && (wall(1) || wall(-1));
     this.climbing = legs && i.up;
     this.jets = false;
-    if (this.climbing) this.vy = this.dig.dir === 'side' ? 0 : -6.5;
+    if (up) {
+      if (i.up && powered) { this.jets = true; this.use(DRAW.jets); this.vy = Math.min(8, this.vy + 34 * DT); } else this.vy = Math.max(-13, this.vy - 27 * DT);
+    } else if (this.climbing) this.vy = this.dig.dir === 'side' ? 0 : -6.5;
     else if (this.hovering(i)) { this.vy *= 0.8; this.hover -= DT; this.use(DRAW.jets / 2); this.jets = true; } else if (i.up && powered) {
       this.jets = true;
       this.use(DRAW.jets);
@@ -204,13 +247,15 @@ export class Game {
     } else if (legs && !this.ground && !i.down) this.vy = Math.min(this.vy + 26 * DT, 2.5);
     else this.vy = Math.min(this.vy + (this.wet ? 9 : 27) * DT, this.wet ? (i.down ? 6 : 2.6) : 17);
 
+    this.springs(i);
+
     // slide along walls, one axis at a time
-    let nx = Math.max(HW, Math.min(W - HW, p.x + this.vx * DT));
+    let nx = Math.max(this.hw, Math.min(W - this.hw, p.x + this.vx * DT));
     if (this.box(nx, p.y) && !this.ground && dir) { // flying past the mouth of a side tunnel
       for (let d = 0.08; d < 0.6; d += 0.08) for (const s of [-d, d]) if (!this.box(nx, p.y + s) && !this.box(p.x, p.y + s)) { p.y += Math.sign(s) * Math.min(d, 6 * DT); this.vy *= 0.6; nx = p.x; d = 1; break; }
     }
     if (this.box(nx, p.y)) {
-      nx = this.vx > 0 ? Math.floor(p.x + HW - EPS) + 1 - HW : Math.floor(p.x - HW + EPS) + HW;
+      nx = this.vx > 0 ? Math.floor(p.x + this.hw - EPS) + 1 - this.hw : Math.floor(p.x - this.hw + EPS) + this.hw;
       if (Math.abs(nx - p.x) > 0.2 || this.box(nx, p.y)) nx = p.x;
       this.vx = 0;
     }
@@ -218,26 +263,62 @@ export class Game {
     const ny = p.y + this.vy * DT;
     if (this.box(p.x, ny) && ((this.vy < 0 && i.up) || (this.vy > 0 && i.down)) && this.slip(ny)) return;
     if (this.box(p.x, ny)) {
-      if (this.vy > 0) { p.y = Math.max(p.y, Math.floor(ny)); if (this.box(p.x, p.y)) p.y = Math.floor(p.y); this.ground = true; } else p.y = Math.min(p.y, Math.ceil(ny - TALL) + TALL);
+      if (this.vy > 0) { p.y = Math.max(p.y, Math.floor(ny)); if (this.box(p.x, p.y)) p.y = Math.floor(p.y); this.ground = true; } else { p.y = Math.min(p.y, Math.ceil(ny - this.tall) + this.tall); this.ground = up; }
       this.vy = 0;
-    } else { p.y = ny; this.ground = this.box(p.x, p.y + 0.03); }
+    } else { p.y = ny; this.ground = this.box(p.x, p.y + (up ? -0.03 : 0.03)) || this.onIce; }
     if (p.y < -7) { p.y = -7; this.vy = Math.max(0, this.vy); }
     if (this.ground) this.hover = Math.min(4, this.hover + DT * 2);
   }
 
-  /** The machine is almost as wide as its shafts, so it slides into an opening that is nearly lined up. */
-  private slip(ny: number): boolean {
+  private onIce = false;
+  /** Mushroom caps and jump pads throw the machine up, spore vents lift it, and a frozen creature is a step. */
+  private springs(i: Input) {
+    const p = this.p, w = this.world;
+    this.onIce = false;
+    if (this.flip > 0 || i.down) return;
+    for (const f of this.foes) {
+      const top = f.y - FOES[f.kind].h;
+      if (!f.frozen || this.vy < 0 || Math.abs(f.x - p.x) > this.hw + FOES[f.kind].w / 2 || p.y > top + 0.3 || p.y + this.vy * DT < top) continue;
+      p.y = top; this.vy = 0; this.onIce = true;
+    }
+    if (p.y < 60) return;
+    const cx = Math.floor(p.x), cy = Math.floor(p.y);
+    for (let y = cy - 1; y <= cy + 10; y++) {
+      for (let x = cx - 2; x <= cx + 2; x++) {
+        const d = x < 0 || x >= W || y >= H ? 0 : w.deco[y * W + x];
+        if (d < 6 || !w.solid(x, y + 1)) continue;
+        const dx = Math.abs(x + 0.5 - p.x);
+        if (d === 8) {
+          let clear = dx < 1.3 && p.y < y + 1.1;
+          for (let k = cy; clear && k <= y; k++) if (w.solid(x, k)) clear = false;
+          if (clear) { this.vy = Math.max(-6.5, this.vy - 62 * DT); this.say('vent'); }
+          continue;
+        }
+        const top = y + 1 - (d === 9 ? 1.3 : 2.95), half = d === 6 ? 1.5 : d === 7 ? 1 : 0.6;
+        if (this.vy > 2 && dx < half + this.hw * 0.7 && p.y <= top + 0.05 && p.y + this.vy * DT > top) { this.vy = d === 9 ? -19 : -14.5; this.emit({ e: 'bounce' }); }
+      }
+    }
+  }
+
+  /** How far to slide to fit an opening at height ny. Null when there is none. */
+  private gap(ny: number): number | null {
     for (let d = 0.04; d < 0.9; d += 0.04) {
       for (const s of [-d, d]) {
         const x = this.p.x + s;
-        if (x < HW || x > W - HW || this.box(x, ny) || this.box(x, this.p.y)) continue;
-        this.p.x += Math.sign(s) * Math.min(d, 7 * DT);
-        this.vy *= 0.7;
-        this.vx = 0;
-        return true;
+        if (x >= this.hw && x <= W - this.hw && !this.box(x, ny) && !this.box(x, this.p.y)) return s;
       }
     }
-    return false;
+    return null;
+  }
+
+  /** The machine is almost as wide as its shafts, so it slides into an opening that is nearly lined up. */
+  private slip(ny: number): boolean {
+    const s = this.gap(ny);
+    if (s === null) return false;
+    this.p.x += Math.sign(s) * Math.min(Math.abs(s), 7 * DT);
+    this.vy *= 0.7;
+    this.vx = 0;
+    return true;
   }
 
   private hovering(i: Input) { return this.p.parts.jets >= 2 && i.up && i.down && !this.ground && this.hover > 0 && this.p.power > 0; }
@@ -245,7 +326,10 @@ export class Game {
 
   hardness(x: number, y: number): number {
     const t = this.world.get(x, y);
-    if (t === PLATE || t === PRESS) return 99;
+    if (t === PLATE) return 99;
+    if (t === PRESS) return this.p.ribs && this.p.fish && x >= 0 && x < W && y < WALL ? 3 : 99;
+    if (isSoft(t)) return 1;
+    if (t === FLESH || (isOre(t) && this.world.inCap(x, y))) return 2;
     return t === DEAD ? (this.p.rebreather ? 2 : 99) : t === SOIL ? 1 : this.world.zone(x, y) + 1;
   }
 
@@ -254,11 +338,11 @@ export class Game {
     const hard = Math.max(...d.cells.map(([x, y]) => this.hardness(x, y)));
     if (hard > L + 1) {
       const soft = d.cells.filter(([x, y]) => this.hardness(x, y) <= L + 1);
-      if (!soft.length || d.dir === 'down') {
+      if (!soft.length || d.dir !== 'side') {
         d.k = 0;
-        if ((this.hint -= DT) <= 0) { this.hint = 0.5; this.emit({ e: 'clink', x: d.cells[0][0] + 0.5, y: d.cells[0][1] + 0.5 }); if (this.world.get(d.cells[0][0], d.cells[0][1]) === DEAD) { if (this.time > this.warned + 14) { this.warned = this.time; this.say('gate', false); } } else if (hard < 99) this.say('hard'); }
+        if ((this.hint -= DT) <= 0) { this.hint = 0.5; this.emit({ e: 'clink', x: d.cells[0][0] + 0.5, y: d.cells[0][1] + 0.5 }); if (this.world.get(d.cells[0][0], d.cells[0][1]) === DEAD) { if (this.time > this.warned + 14) { this.warned = this.time; this.say('gate', false); } } else if (this.world.get(d.cells[0][0], d.cells[0][1]) === PRESS && d.cells[0][1] < WALL && d.cells[0][0] > 0 && d.cells[0][0] < W - 1) { if (this.time > this.warned + 14) { this.warned = this.time; this.say(this.p.fish ? 'crush' : 'fishFirst', false); } } else if (hard < 99) this.say(this.zone === 3 ? 'hard3' : 'hard'); }
         if (!soft.length) return;
-        if (d.dir === 'down') return;
+        if (d.dir !== 'side') return;
       }
       d.cells = soft;
     }
@@ -268,7 +352,7 @@ export class Game {
     if (d.k < 1) return;
     for (const [x, y] of d.cells) this.open(x, y);
     this.show('power');
-    if (d.dir === 'down') this.vy = Math.max(this.vy, 9); else this.vx = dir * 6;
+    if (d.dir === 'down') this.vy = Math.max(this.vy, 9); else if (d.dir === 'up') this.vy = Math.min(this.vy, -7); else this.vx = dir * 6;
     this.dig = { dir: null, k: 0, cells: [] };
   }
 
@@ -277,6 +361,7 @@ export class Game {
     const w = this.world, t = w.get(x, y);
     w.dig(x, y);
     this.emit({ e: 'dug', x, y, t });
+    if (this.world.zone(x, y) === 3 && y < WALL && !w.inRoom(x, y)) { const cap = w.inCap(x, y); if (cap || hash(x, y, this.p.trips) < 0.3) this.grow.set(y * W + x, this.time + (cap ? 40 : 70)); }
     if (!isOre(t)) return;
     const id = t - ORE;
     if (id === POD) return this.pod(x, y);
@@ -292,6 +377,42 @@ export class Game {
     this.show('cargo');
     this.say('first');
     return true;
+  }
+
+  /** The ground of the Bloom closes again behind you. It stays soft. */
+  private regrow() {
+    if (!this.grow.size) return;
+    for (const [k, at] of this.grow) {
+      if (at > this.time) continue;
+      const x = k % W, y = (k / W) | 0;
+      if (Math.hypot(x + 0.5 - this.p.x, y - this.p.y) < 6) { this.grow.set(k, this.time + 6); continue; }
+      this.grow.delete(k);
+      if (this.world.get(x, y) !== AIR) continue;
+      this.world.set(x, y, GROWTH);
+      this.emit({ e: 'grow', x, y, hedge: false });
+      this.say('grow');
+    }
+  }
+
+  /** Uses one piece from the cargo hold. Returns what happened, or null when it would be wasted. */
+  eat(id: number): string | null {
+    const p = this.p, n = ITEMS[id].name, long = p.look.d === 'witch' ? 2 : 1;
+    if (!p.cargo[id]) return null;
+    let out: string | null = null;
+    if (n === 'Biogel' && p.hull < this.maxHull) { p.hull++; out = 'The gel crawled into a dent and pushed it out.'; }
+    if (n === 'Moonmilk' && (p.hull < this.maxHull || p.power < this.maxPower - 30)) { p.hull = this.maxHull; p.power = Math.min(this.maxPower, p.power + 60); out = 'Moonmilk. The machine purrs. It did not do that before.'; }
+    if (n === 'Shrinkcap') { this.tiny = 30 * long; out = `You are tiny. ${30 * long} seconds.`; }
+    if (n === 'Upcap') { this.flip = 15 * long; this.ground = false; out = `Up is down. ${15 * long} seconds. Press down to drill into the ceiling.`; }
+    if (n === 'Bouncecap' && this.ground && !this.flip && p.y > 1) {
+      const x = Math.floor(p.x), y = Math.floor(p.y - 0.1);
+      p.pads.push([x, y]);
+      this.world.deco[y * W + x] = 9;
+      if (p.pads.length > 12) { const [a, b] = p.pads.shift()!; this.world.deco[b * W + a] = 0; }
+      out = 'A jump pad. Land on it.';
+    }
+    if (out && !--p.cargo[id]) delete p.cargo[id];
+    if (out) this.emit({ e: 'click' });
+    return out;
   }
 
   private pod(x: number, y: number) {
@@ -311,7 +432,7 @@ export class Game {
   }
 
   unlock(id: MachineId | DriverId) {
-    const list = (id === 'digger' || id === 'spider' ? this.p.machines : this.p.drivers) as string[];
+    const list = (id in MACHINES ? this.p.machines : this.p.drivers) as string[];
     if (list.includes(id)) return;
     list.push(id);
     this.emit({ e: 'unlock', id });
@@ -328,7 +449,9 @@ export class Game {
       return;
     }
     if (p.y > 3 && !p.tripOn) this.depart();
-    if (p.camp && this.world.inRoom(p.x, p.y - 0.5) === 'camp') { this.rest(); return; }
+    const room = this.world.inRoom(p.x, p.y - 0.5);
+    if ((p.camp && room === 'camp') || (p.words.length >= 3 && room === 'murmur')) { this.rest(); return; }
+    if (p.look.m === 'cap' && !p.healed && this.has('hull') && p.hull < this.maxHull && this.safe <= 0 && hash(Math.floor(this.time), 3) < 0.1) { p.healed = true; p.hull++; this.emit({ e: 'note', text: 'The Toadstool grew over a dent. One hit repaired.' }); }
     this.use(DRAW.idle + this.heatDraw);
     if (this.has('oxygen') && p.y > 1) {
       const inside = this.world.get(Math.floor(p.x), Math.floor(p.y - 1)) !== PRESS && this.inGate();
@@ -348,6 +471,12 @@ export class Game {
   /** Dead Air stays dead even where the rock is gone. */
   inGate(): boolean {
     const e = this.world.edges[2][Math.max(0, Math.min(W - 1, Math.floor(this.p.x)))], y = this.p.y - 0.9;
+    return y >= e && y < e + GATE_THICK;
+  }
+
+  /** Inside the Crush, the grey layer around 1,400 m. */
+  inCrush(): boolean {
+    const e = this.world.edges[3][Math.max(0, Math.min(W - 1, Math.floor(this.p.x)))], y = this.p.y - 0.9;
     return y >= e && y < e + GATE_THICK;
   }
 
@@ -374,7 +503,7 @@ export class Game {
     let best = 0;
     this.scan = null;
     const px = Math.floor(this.p.x), py = Math.floor(this.p.y);
-    for (let y = Math.max(1, py - 24); y < Math.min(CRUSH, py + 24); y++) {
+    for (let y = Math.max(1, py - 24); y < Math.min(WALL, py + 24); y++) {
       for (let x = Math.max(0, px - 24); x < Math.min(W, px + 24); x++) {
         const t = this.world.get(x, y);
         if (!isOre(t) || t - ORE === POD) continue;
@@ -398,6 +527,7 @@ export class Game {
     const p = this.p;
     p.tripOn = false;
     p.soup = false;
+    p.healed = false;
     p.trips++;
     this.foes = []; this.shots = []; this.ice = []; this.fight = false; this.wrap = null; this.scan = null;
     for (const [id, n] of Object.entries(p.cargo)) p.store[+id] = (p.store[+id] ?? 0) + n;
@@ -415,7 +545,7 @@ export class Game {
     if (!tunnels.length) return;
     const deep = tunnels.sort((a, b) => b[0] - a[0]).slice(0, Math.ceil(tunnels.length / 2)), at = deep[Math.floor(r(1) * deep.length)][0];
     const cx = Math.max(6, Math.min(W - 7, (at % W) + (r(2) < 0.5 ? -7 : 7))), cy = (at / W) | 0, z = w.zone(cx, cy);
-    const good = ITEMS.map((it, k) => ({ it, k })).filter(({ it, k }) => it.zones.includes(z) && k !== POD).sort((a, b) => b.it.price - a.it.price)[Math.floor(r(3) * 3)];
+    const good = ITEMS.map((it, k) => ({ it, k })).filter(({ it, k }) => it.zones.includes(z) && k !== POD && it.name !== 'Seed core').sort((a, b) => b.it.price - a.it.price)[Math.floor(r(3) * 3)];
     for (let y = -2; y <= 2; y++) for (let x = -3; x <= 3; x++) if (Math.hypot(x * 0.7, y) < 2.1 && w.get(cx + x, cy + y) === ROCK) w.set(cx + x, cy + y, ORE + good.k);
   }
 
@@ -445,13 +575,15 @@ export class Game {
   }
   jump(x: number, y: number) {
     this.p.x = x; this.p.y = y; this.vx = this.vy = 0; this.wrap = null; this.dig = { dir: null, k: 0, cells: [] };
-    this.foes = []; this.shots = []; this.ice = []; this.fight = false; this.gasp = 0; this.freeze = 0; this.slow = 0; this.scan = null;
+    this.foes = []; this.shots = []; this.ice = []; this.fight = false; this.gasp = 0; this.freeze = 0; this.slow = 0; this.scan = null; this.bolts = []; this.tiny = 0; this.flip = 0;
     this.reveal();
   }
-  /** The lift between the ship and Camp Tallow. */
-  lift() {
-    const c = this.world.rooms.camp;
-    if (this.docked) { this.jump(c.x + c.w / 2, c.y + c.h); this.depart(); } else this.goHome();
+  /** The lift between the ship and Camp Tallow, and the root that Murmur grew. */
+  lift(to: 'camp' | 'murmur' | 'ship' = this.docked ? 'camp' : 'ship') {
+    if (to === 'ship') return this.goHome();
+    const c = this.world.rooms[to], start = this.docked;
+    this.jump(c.x + c.w / 2 - 2, c.y + c.h);
+    if (start) this.depart();
   }
 
   hurt(from?: { x: number }) {
@@ -474,14 +606,47 @@ export class Game {
     if (z >= 2 && !this.inGate() && y > this.world.edges[2][Math.floor(p.x)] + GATE_THICK) { this.say('z2'); if (y > this.world.rooms.camp.y - 16) this.say('tallow'); }
     if (y > 1100) this.say('sea');
     if (y > 1250) this.say('signal');
-    if (y > CRUSH - 6 && !p.said.includes('crush')) { this.say('crush'); this.emit({ e: 'end' }); }
-    p.record = Math.max(p.record, this.depth);
-    if (!this.foes.some((f) => f.kind === 'bertha') && this.world.inRoom(p.x, y - 0.5) === 'bertha') {
-      const r = this.world.rooms.bertha;
-      const bx = p.x < r.x + r.w / 2 ? r.x + r.w - 5 : r.x + 5;
-      this.foes.push({ kind: 'bertha', x: bx, y: r.y + r.h, vx: 0, vy: 0, hp: FOES.bertha.hp, mode: 'sit', t: 0, flip: bx > p.x, home: 0, hurt: 0, calm: true });
-      if (p.bertha === 'new' && !this.berthaMet) { this.berthaMet = true; this.emit({ e: 'bertha', what: 'meet' }); }
+    if (!p.fish && !this.fight && y >= FISH && z === 2) this.meetFish();
+    if (z < 3 && y > this.world.edges[3][Math.floor(p.x)] - 5 && !p.said.includes('crush') && p.fish) { this.warned = this.time; this.say('crush'); }
+    if (this.inCrush() && p.ribs) this.say('crushIn');
+    if (z === 3 && !this.inCrush() && y > this.world.edges[3][Math.floor(p.x)] + GATE_THICK) {
+      this.say('z3');
+      if (Math.abs(y - 1790) < 60 && p.words.length < 1) this.say('radioVoice');
+      if (this.world.inCap(p.x, y - 1)) this.say('cap');
+      if (y > 2060) this.say('geiger');
     }
+    if (y > WALL - 5 && !p.said.includes('deck')) { this.say('deck'); this.emit({ e: 'end' }); }
+    p.record = Math.max(p.record, this.depth);
+    const room = this.world.inRoom(p.x, y - 0.5);
+    if ((room === 'bertha' || room === 'truffle') && !this.foes.some((f) => f.kind === room)) {
+      const r = this.world.rooms[room], bx = p.x < r.x + r.w / 2 ? r.x + r.w - 5 : r.x + 5;
+      this.foes.push({ kind: room, x: bx, y: r.y + r.h, vx: 0, vy: 0, hp: FOES[room].hp, mode: 'sit', t: 0, flip: bx > p.x, home: 0, hurt: 0, calm: true });
+      if (p[room] === 'new' && !this.met.has(room)) { this.met.add(room); this.emit({ e: 'boss', kind: room, what: 'meet' }); }
+    }
+  }
+
+  private clearLake(r: Room) {
+    for (let y = r.y; y < r.y + r.h; y++) this.world.deco.fill(0, y * W + r.x, y * W + r.x + r.w);
+  }
+  private inLake(): boolean {
+    const r = this.p.lake, p = this.p;
+    return !!r && p.x > r.x - 1 && p.x < r.x + r.w + 1 && p.y > r.y - 3 && p.y < r.y + r.h + 1;
+  }
+  /** Below 1,340 m the floor breaks, wherever you are, and the Old Fish wants to know about your lamp. */
+  private meetFish() {
+    const p = this.p;
+    if (!p.lake) {
+      p.lake = this.world.openLake(p.x, p.y);
+      this.clearLake(p.lake);
+      this.emit({ e: 'lake' });
+    }
+    if (!this.inLake()) return;
+    const r = p.lake;
+    this.foes = []; // it scares everybody else away
+    this.foes.push({ kind: 'oldfish', x: r.x + r.w / 2, y: r.y + r.h - 1, vx: 0, vy: 0, hp: p.fishHp, mode: 'swim', t: 2.5, flip: false, home: 0, hurt: 0 });
+    this.fight = true;
+    if (!p.lamp) this.lampSwitch();
+    this.say('oldfish', false);
   }
 
   private reveal() {
@@ -517,6 +682,7 @@ export class Game {
     this.emit({ e: 'shot', w: id });
     if (id === 'flare') this.shots.push({ kind: 'flare', x: ox, y: oy, vx: a.x * 15, vy: a.y * 15 - 3, t: 10, stuck: false });
     if (id === 'rivet') this.shots.push({ kind: 'rivet', x: ox, y: oy, vx: a.x * 28, vy: a.y * 28, t: 0.8, stuck: false });
+    if (id === 'frost') for (const d of [-0.22, 0, 0.22]) this.shots.push({ kind: 'frost', x: ox, y: oy, vx: (a.x - a.y * d) * 13, vy: (a.y + a.x * d) * 13, t: 0.42, stuck: false });
     if (id === 'arc') {
       const pts = [{ x: ox, y: oy }], done: Foe[] = [];
       let at = { x: ox + a.x * 3, y: oy + a.y * 3 };
@@ -535,21 +701,37 @@ export class Game {
 
   strike(f: Foe, dmg: number) {
     if (f.calm) return;
+    if (f.kind === 'oldfish' && f.mode !== 'stuck') { this.emit({ e: 'clink', x: f.x, y: f.y - 1 }); return; } // only when it lies on the shore
     f.hp -= dmg;
     f.hurt = 0.15;
+    if (f.mode === 'cast') { f.mode = 'stun'; f.t = 1.3; this.emit({ e: 'puff', x: f.x, y: f.y - 1 }); }
+    if (f.kind === 'oldfish') this.p.fishHp = Math.max(1, f.hp); // its bruises stay
     if (f.hp > 0) return;
-    if (f.kind === 'bertha') {
-      this.fight = false;
-      this.foes = this.foes.filter((q) => q === f);
-      Object.assign(f, { calm: true, mode: 'sit', hp: FOES.bertha.hp, vx: 0 });
-      this.p.bertha = 'friend';
-      this.unlock('spider');
-      this.emit({ e: 'bertha', what: 'beaten' });
-      return;
-    }
+    if (BOSSES.includes(f.kind)) return this.win(f);
     if (this.wrap?.foe === f) this.wrap = null;
     this.emit({ e: 'puff', x: f.x, y: f.y - 0.4, big: true });
     this.foes = this.foes.filter((q) => q !== f);
+  }
+
+  /** Nobody dies here. They sit down, or leave. */
+  private win(f: Foe) {
+    const p = this.p;
+    this.fight = false;
+    this.bolts = [];
+    this.foes = this.foes.filter((q) => q === f);
+    Object.assign(f, { calm: true, mode: 'sit', hp: FOES[f.kind].hp, vx: 0 });
+    if (f.kind === 'bertha') { p.bertha = 'friend'; this.unlock('spider'); }
+    if (f.kind === 'truffle') { p.truffle = 'friend'; this.unlock('cap'); if (!this.take(ID['Truffle heart'])) p.store[ID['Truffle heart']] = (p.store[ID['Truffle heart']] ?? 0) + 1; }
+    if (f.kind === 'oldfish') {
+      p.fish = true;
+      this.foes = [];
+      const r = p.lake!;
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (this.world.get(x, y) === BRINE) this.world.set(x, y, AIR);
+      this.emit({ e: 'lake' });
+      this.pay(1500);
+      this.show('signal');
+    }
+    this.emit({ e: 'boss', kind: f.kind, what: 'beaten' });
   }
 
   boom(x: number, y: number) {
@@ -579,7 +761,10 @@ export class Game {
         continue;
       }
       const hit = this.foes.find((f) => !f.calm && Math.abs(f.x - s.x) < FOES[f.kind].w / 2 + 0.25 && s.y > f.y - FOES[f.kind].h - 0.25 && s.y < f.y + 0.2);
-      if (hit) { this.strike(hit, WEAPONS[s.kind].dmg); if (s.kind === 'flare') { s.stuck = true; s.t = Math.min(s.t, 4); } else s.t = 0; }
+      if (hit && s.kind === 'frost') {
+        if (!((hit.frozen ?? 0) > 2.1)) { if (!BOSSES.includes(hit.kind)) hit.frozen = 2.5; this.strike(hit, WEAPONS.frost.dmg); }
+        s.t = 0;
+      } else if (hit) { this.strike(hit, WEAPONS[s.kind].dmg); if (s.kind === 'flare') { s.stuck = true; s.t = Math.min(s.t, 4); } else s.t = 0; }
     }
     this.shots = this.shots.filter((s) => s.t > 0);
   }
@@ -587,30 +772,32 @@ export class Game {
   // ---- creatures
   private spawn() {
     const p = this.p, cx = Math.floor(p.x / 12), cy = Math.floor(p.y / 12);
-    if (p.y < 70) return;
+    if (p.y < 70 || (this.fight && this.inLake())) return;
     for (let y = cy - 1; y <= cy + 1; y++) {
       for (let x = cx - 2; x <= cx + 2; x++) {
         const key = y * 100 + x;
         if (y < 5 || x < 0 || this.seen.has(key)) continue;
         this.seen.add(key);
         const z = this.world.zone(x * 12 + 6, y * 12 + 6), r = (n: number) => hash(key, n, p.seed + p.trips);
-        const many = z === 1 ? (p.mood === 'spiders' ? 3 : r(0) < 0.55 ? 1 : 0) : r(0) < (z === 0 ? 0.55 : 0.34) ? 1 : 0;
-        for (let n = 0; n < many; n++) this.place(z, x * 12, y * 12, (k) => r(10 + n * 40 + k));
+        const many = z === 1 ? (p.mood === 'spiders' ? 3 : r(0) < 0.55 ? 1 : 0) : r(0) < [0.55, 0, 0.34, this.world.biome[3] === 2 ? 0.22 : 0.34][z] ? 1 : 0;
+        if (z === 3 && y * 12 > WALL - 14) continue;
+        for (let n = 0; n < many; n++) this.place((['crab', 'spider', 'fish', 'mage'] as const)[z], x * 12, y * 12, (k) => r(10 + n * 40 + k));
+        if (z === 3 && r(1) < 0.28) for (let n = 0; n < 2; n++) this.place('capling', x * 12, y * 12, (k) => r(200 + n * 40 + k));
       }
     }
     this.foes = this.foes.filter((f) => Math.abs(f.x - p.x) < 44 && Math.abs(f.y - p.y) < 34);
   }
 
-  private place(z: number, x0: number, y0: number, r: (k: number) => number) {
-    const w = this.world, kind: Kind = (['crab', 'spider', 'fish'] as const)[z];
+  private place(kind: Kind, x0: number, y0: number, r: (k: number) => number) {
+    const w = this.world;
     for (let k = 0; k < 14; k++) {
       const x = x0 + Math.floor(r(k * 2) * 12), y = y0 + Math.floor(r(k * 2 + 1) * 12);
       if (w.inRoom(x, y) || Math.hypot(x - this.p.x, y - this.p.y) < 7) continue;
       const here = w.get(x, y);
-      const ok = kind === 'crab' ? here === AIR && w.solid(x, y + 1) : kind === 'spider' ? here === AIR && w.solid(x, y - 1) && w.get(x, y + 1) === AIR && w.get(x, y + 2) === AIR : here === BRINE && w.get(x + 1, y) === BRINE && w.get(x - 1, y) === BRINE;
+      const ok = kind === 'crab' || kind === 'mage' || kind === 'capling' ? here === AIR && w.solid(x, y + 1) : kind === 'spider' ? here === AIR && w.solid(x, y - 1) && w.get(x, y + 1) === AIR && w.get(x, y + 2) === AIR : here === BRINE && w.get(x + 1, y) === BRINE && w.get(x - 1, y) === BRINE;
       if (!ok) continue;
       const fy = kind === 'spider' ? y + FOES.spider.h : kind === 'fish' ? y + 0.9 : y + 1;
-      this.foes.push({ kind, x: x + 0.5, y: fy, vx: 0, vy: 0, hp: FOES[kind].hp, mode: kind === 'spider' ? 'hang' : 'walk', t: r(90) * 3, flip: r(91) < 0.5, home: y, hurt: 0, calm: kind === 'spider' && this.p.look.d === 'weaver' });
+      this.foes.push({ kind, x: x + 0.5, y: fy, vx: 0, vy: 0, hp: FOES[kind].hp, mode: kind === 'spider' ? 'hang' : 'walk', t: r(90) * 3, flip: r(91) < 0.5, home: y, hurt: 0, calm: kind === 'capling' || (kind === 'spider' && this.p.look.d === 'weaver') });
       return;
     }
   }
@@ -620,30 +807,38 @@ export class Game {
     for (const f of [...this.foes]) {
       f.t -= DT;
       f.hurt = Math.max(0, f.hurt - DT);
+      f.frozen = Math.max(0, (f.frozen ?? 0) - DT);
+      if (f.frozen > 0) continue;
       const dx = p.x - f.x, dy = p.y - f.y, dist = Math.hypot(dx, dy), S = FOES[f.kind];
       if (this.wrap?.foe === f) { f.x = p.x + this.face * 0.6; f.y = p.y - 1; continue; }
       if (f.kind === 'crab') this.crab(f, dx, dist);
       else if (f.kind === 'spider') this.spider(f, dx, dy, dist);
       else if (f.kind === 'fish') this.fish(f, dx, dy, dist);
-      else this.bertha(f, dx);
+      else if (f.kind === 'mage') this.mage(f, dx, dy, dist);
+      else if (f.kind === 'capling') this.capling(f, dx, dist);
+      else if (f.kind === 'oldfish') this.oldFish(f, dx);
+      else this.leaper(f, dx);
       // touching
-      const touch = Math.abs(dx) < HW + S.w / 2 && f.y > p.y - TALL && f.y - S.h < p.y;
-      if (this.dig.dir === null && !f.calm && Math.abs(dx) < HW + S.w / 2 + 1 && Math.sign(dx) === -this.face && Math.abs(f.y - S.h / 2 - (p.y - 0.9)) < 1.4 && p.power > 0 && this.pushing) {
+      const touch = Math.abs(dx) < this.hw + S.w / 2 && f.y > p.y - this.tall && f.y - S.h < p.y;
+      if (this.dig.dir === null && !f.calm && Math.abs(dx) < this.hw + S.w / 2 + 1 && Math.sign(dx) === -this.face && Math.abs(f.y - S.h / 2 - (p.y - 0.9)) < 1.4 && p.power > 0 && this.pushing) {
         this.bite += DT;
         if (this.bite > 0.22) { this.bite = 0; this.use(DRAW.drill); this.strike(f, DRILL_DMG); f.vx = this.face * 3; }
       }
-      if (!touch || f.calm || this.safe > 0 || !this.foes.includes(f) || f.mode === 'stun' || f.mode === 'hang') continue;
-      if (f.kind === 'spider') { this.wrap = { foe: f, shakes: 0, last: 0, t: 3 }; this.emit({ e: 'note', text: 'Wrapped! Tap left and right to shake it off.' }); } else { if (f.kind === 'crab') p.power = Math.max(0, p.power - 8); this.hurt(f); f.t = f.kind === 'fish' ? 4 : 1.4; f.mode = 'back'; }
+      if (!touch || f.calm || this.safe > 0 || !this.foes.includes(f) || f.mode === 'stun' || f.mode === 'hang' || f.mode === 'rest' || f.kind === 'mage' || (f.kind === 'fish' && !this.lampOn) || (f.kind === 'oldfish' && f.mode === 'stuck')) continue;
+      if (f.kind === 'spider') { this.wrap = { foe: f, shakes: 0, last: 0, t: 3 }; this.emit({ e: 'note', text: 'Wrapped! Tap left and right to shake it off.' }); } else { if (f.kind === 'crab') p.power = Math.max(0, p.power - 8); this.hurt(f); if (f.kind === 'oldfish' || f.mode === 'leap') continue; f.t = f.kind === 'fish' ? 4 : 1.4; f.mode = 'back'; }
     }
     if (this.wrap) {
       const q = this.wrap;
       q.t -= DT;
       if (q.shakes >= 5) { q.foe.mode = 'stun'; q.foe.t = 1.6; q.foe.vx = -this.face * 7; q.foe.vy = -6; this.wrap = null; this.safe = 1; this.strike(q.foe, 20); } else if (q.t <= 0) { q.foe.mode = 'stun'; q.foe.t = 1.2; q.foe.vx = -this.face * 6; q.foe.vy = -5; this.wrap = null; this.hurt(q.foe); }
     }
-    if (this.fight && w.inRoom(p.x, p.y - 0.5) !== 'bertha') {
+    const boss = this.fight ? this.foes.find((f) => BOSSES.includes(f.kind))?.kind : undefined;
+    if (this.fight && !(boss === 'oldfish' ? this.inLake() : boss && w.inRoom(p.x, p.y - 0.5) === boss)) {
       this.fight = false;
-      this.foes = this.foes.filter((f) => f.kind !== 'bertha');
-      this.emit({ e: 'note', text: 'Bertha lets you go. She is already sweeping the floor.' });
+      this.bolts = [];
+      this.foes = this.foes.filter((f) => !BOSSES.includes(f.kind));
+      const bye = { bertha: 'Bertha lets you go. She is already sweeping the floor.', truffle: 'Old Truffle is asleep again before you reach the door.', oldfish: 'The Old Fish waits. It is good at that.' };
+      this.emit({ e: 'note', text: bye[(boss ?? 'oldfish') as 'bertha'] });
     }
   }
   private bite = 0;
@@ -702,13 +897,88 @@ export class Game {
   }
 
   startFight() {
-    const f = this.foes.find((q) => q.kind === 'bertha');
+    const f = this.foes.find((q) => q.kind === 'bertha' || q.kind === 'truffle');
     if (!f) return;
     Object.assign(f, { calm: false, mode: 'stalk', t: 1.4, home: 0 });
     this.fight = true;
   }
 
-  private bertha(f: Foe, dx: number) {
+  // ---- the Bloom
+  private mage(f: Foe, dx: number, dy: number, dist: number) {
+    const w = this.world, p = this.p, sees = p.look.d === 'witch' ? 8 : 11;
+    if (f.mode === 'stun') { this.walk(f, 0); if (f.t <= 0) { f.mode = 'walk'; f.t = 1.5; } return; }
+    if (f.mode === 'cast') {
+      this.walk(f, 0);
+      f.flip = dx < 0;
+      if (f.t > 0) return;
+      f.mode = 'walk';
+      f.t = 2.6;
+      if (f.home % 3 !== 0) { const k = 8 / (dist || 1); this.bolts.push({ kind: 'spark', x: f.x, y: f.y - 0.6, vx: dx * k, vy: (dy - 0.5) * k, t: 3 }); } else if (!w.inRoom(p.x, p.y - 0.5)) {
+        // the spell: a hedge around the machine
+        const cx = Math.floor(p.x), cy = Math.floor(p.y - 0.5);
+        for (let y = cy - 3; y <= cy + 1; y++) for (let x = cx - 3; x <= cx + 2; x++) {
+          if (w.get(x, y) !== AIR || (x + 1 > p.x - this.hw && x < p.x + this.hw && y + 1 > p.y - this.tall && y < p.y)) continue;
+          w.set(x, y, HEDGE);
+          this.emit({ e: 'grow', x, y, hedge: true });
+        }
+        this.say('hedge');
+      }
+      return;
+    }
+    const near = dist < sees && Math.abs(dy) < 8;
+    if (near && f.t <= 0) { f.mode = 'cast'; f.t = 1.1; f.home++; this.emit({ e: 'cast' }); return; }
+    if (this.walk(f, near ? (dist < 5 ? -Math.sign(dx) * 2.6 : 0) : f.flip ? -1 : 1) && !near) f.flip = !f.flip;
+    if (near) f.flip = dx < 0;
+  }
+
+  /** Harmless. They hop, and they giggle when you come close. */
+  private capling(f: Foe, dx: number, dist: number) {
+    const bump = this.walk(f, f.vy === 0 && f.t > 0 ? 0 : dist < 5 ? -Math.sign(dx) * 3 : f.flip ? -1.4 : 1.4);
+    if (f.vy === 0 && f.t <= 0) { f.vy = dist < 5 ? -8 : -5.5; f.t = 0.5 + hash(Math.floor(this.time * 3), f.home) * (dist < 5 ? 0.3 : 1.6); }
+    if (bump) f.flip = !f.flip;
+  }
+
+  private oldFish(f: Foe, dx: number) {
+    const r = this.p.lake!, sea = r.y + 5, left = r.x + 8.4, right = r.x + r.w - 8.4, angry = f.hp < FOES.oldfish.hp / 2;
+    if (f.mode === 'swim') {
+      const tx = this.p.lamp ? Math.max(left, Math.min(right, this.p.x)) : r.x + r.w / 2 + Math.sin(this.time * 0.6) * 5;
+      f.vx += (Math.max(-7, Math.min(7, (tx - f.x) * 2)) - f.vx) * 0.05;
+      f.x += f.vx * DT;
+      f.y += (sea + 5.5 + Math.sin(this.time * 2) * 0.4 - f.y) * 0.05;
+      if (Math.abs(f.vx) > 0.4) f.flip = f.vx < 0;
+      if (!this.p.lamp) f.t = Math.max(f.t, 1); // even an empty battery leaves enough glow for a fish
+      if (f.t <= 0) { f.mode = 'aim'; f.t = angry ? 0.6 : 0.9; this.emit({ e: 'ice' }); }
+    } else if (f.mode === 'aim') {
+      f.y += (sea + 6.2 - f.y) * 0.1;
+      f.flip = dx < 0;
+      if (f.t <= 0) { f.mode = 'jump'; f.vy = -19; f.vx = Math.max(-11, Math.min(11, dx * 0.95)); this.emit({ e: 'splash' }); }
+    } else if (f.mode === 'jump') {
+      f.vy += 27 * DT;
+      f.x = Math.max(r.x + 1.5, Math.min(r.x + r.w - 1.5, f.x + f.vx * DT));
+      f.y += f.vy * DT;
+      const shore = f.x < r.x + 7 || f.x > r.x + r.w - 7;
+      if (f.vy > 0 && shore && f.y >= sea) { f.y = sea; f.mode = 'stuck'; f.t = angry ? 2.4 : 3.2; f.vx = 0; this.emit({ e: 'thud' }); this.say('stuck'); this.p.power = Math.min(this.maxPower, this.p.power + 35); } else if (f.vy > 0 && f.y > sea + 4) { f.mode = 'swim'; f.t = angry ? 1 : 1.8; f.vx = 0; this.emit({ e: 'splash' }); }
+    } else if (f.mode === 'stuck') { if (f.t <= 0) { f.mode = 'back'; f.vy = -7; f.vx = f.x < r.x + r.w / 2 ? 8 : -8; } } else {
+      f.vy += 27 * DT;
+      f.x += f.vx * DT; f.y += f.vy * DT;
+      if (f.y > sea + 3 || (f.vy > 0 && f.x > left && f.x < right && f.y > sea + 1.5)) { f.mode = 'swim'; f.t = angry ? 1.2 : 2; this.emit({ e: 'splash' }); }
+    }
+  }
+
+  private stepBolts() {
+    for (const b of this.bolts) {
+      b.t -= DT;
+      if (b.kind === 'spore') { b.vx *= 0.985; b.vy = Math.min(1.6, b.vy + 5 * DT); }
+      b.x += b.vx * DT; b.y += b.vy * DT;
+      if (this.world.solid(Math.floor(b.x), Math.floor(b.y))) { b.t = 0; this.emit({ e: 'puff', x: b.x, y: b.y }); }
+      if (b.t > 0 && Math.abs(b.x - this.p.x) < this.hw + 0.15 && b.y > this.p.y - this.tall && b.y < this.p.y) { b.t = 0; this.hurt(b); if (!this.bolts.length) return; }
+    }
+    this.bolts = this.bolts.filter((b) => b.t > 0);
+  }
+
+  /** Bertha and Old Truffle fight the same way: walk, leap, rest. */
+  private leaper(f: Foe, dx: number) {
+    const full = FOES[f.kind].hp, r = this.world.rooms[f.kind as 'bertha' | 'truffle'];
     if (f.calm) { f.flip = dx < 0; return; }
     if (f.mode === 'back') { f.mode = 'rest'; f.t = 0.8; }
     if (f.mode === 'stalk') {
@@ -717,14 +987,16 @@ export class Game {
     } else if (f.mode === 'leap') {
       const keep = f.vx;
       this.walk(f, keep);
-      if (f.vy === 0) { f.mode = 'rest'; f.t = f.hp < FOES.bertha.hp / 2 ? 0.8 : 1.3; this.emit({ e: 'thud' }); }
+      if (f.vy === 0) {
+        f.mode = 'rest'; f.t = f.hp < full / 2 ? 0.8 : 1.3; this.emit({ e: 'thud' });
+        if (f.kind === 'truffle') for (const v of f.hp < full / 2 ? [-7, -4.5, -2, 2, 4.5, 7] : [-6, -3, 3, 6]) this.bolts.push({ kind: 'spore', x: f.x + Math.sign(v), y: f.y - 2.4, vx: v, vy: -5, t: 4.5 });
+      }
     } else {
       this.walk(f, 0);
-      if (f.t <= 0) { f.mode = 'stalk'; f.t = f.hp < FOES.bertha.hp / 2 ? 0.7 : 1.3; }
+      if (f.t <= 0) { f.mode = 'stalk'; f.t = f.hp < full / 2 ? 0.7 : 1.3; }
     }
-    const r = this.world.rooms.bertha;
     f.x = Math.max(r.x + 1.3, Math.min(r.x + r.w - 1.3, f.x));
-    if (!f.home && f.hp < FOES.bertha.hp / 2) {
+    if (f.kind === 'bertha' && !f.home && f.hp < full / 2) {
       f.home = 1;
       for (const x of [r.x + 6.5, r.x + r.w - 6.5]) this.foes.push({ kind: 'spider', x, y: r.y + 1, vx: 0, vy: 0, hp: FOES.spider.hp, mode: 'drop', t: 0, flip: false, home: 0, hurt: 0, calm: this.p.look.d === 'weaver' });
     }
@@ -748,7 +1020,7 @@ export class Game {
       if ((s.t -= DT) > 0) continue;
       s.vy = Math.min(16, s.vy + 27 * DT);
       s.y += s.vy * DT;
-      const me = Math.abs(s.x - p.x) < HW + 0.1 && s.y > p.y - TALL && s.y < p.y;
+      const me = Math.abs(s.x - p.x) < this.hw + 0.1 && s.y > p.y - this.tall && s.y < p.y;
       if (me) this.hurt();
       if (me || w.solid(Math.floor(s.x), Math.floor(s.y))) { s.vy = -1; this.emit({ e: 'puff', x: s.x, y: s.y }); }
     }
@@ -783,6 +1055,10 @@ export class Game {
     if (a) return { n: a, why: 'for the Rebreather' };
     const b = !p.camp && p.rebreather && find(CAMP_REPAIR);
     if (b) return { n: b, why: 'for Camp Tallow' };
+    const c = !p.ribs && find(RIBS);
+    if (c) return { n: c, why: 'for the Ribbed hull' };
+    if (id === ID['Biogel'] && p.truffle === 'new') return { n: TREAT, why: 'for somebody who sleeps' };
+    if (id === ID['Seed core'] && !p.beans) return { n: 1, why: 'for the bean box at Camp Tallow' };
     if (id === ID['Frozen bug'] && !p.drivers.includes('weaver')) return { n: GIFT + SILK - p.bugs, why: 'for Bertha' };
     return null;
   }
@@ -853,6 +1129,30 @@ export class Game {
     if (this.p.rebreather || !this.spend(REBREATHER, this.p.store)) return false;
     return (this.p.rebreather = true);
   }
+  buildRibs(): boolean {
+    if (this.p.ribs || !this.spend(RIBS, this.p.store)) return false;
+    return (this.p.ribs = true);
+  }
+  plantBeans(): boolean {
+    if (this.p.beans || !this.spend([['Seed core', 1]], this.p.cargo)) return false;
+    return (this.p.beans = true);
+  }
+  /** Murmur learns the name of one thing. It keeps the thing. */
+  teach(id: number): boolean {
+    const p = this.p;
+    if (!p.cargo[id] || p.words.includes(id)) return false;
+    if (!--p.cargo[id]) delete p.cargo[id];
+    p.words.push(id);
+    if (p.words.length >= WORDS) this.unlock('witch');
+    return true;
+  }
+  /** Old Truffle likes biogel. It does not even open the other half of its cap. */
+  treat(): boolean {
+    if (this.p.truffle === 'friend' || !this.spend([['Biogel', TREAT]], this.p.cargo)) return false;
+    this.p.truffle = 'friend';
+    this.unlock('cap');
+    return true;
+  }
   repairCamp(): boolean {
     if (this.p.camp || !this.spend(CAMP_REPAIR, this.p.cargo)) return false;
     return (this.p.camp = true);
@@ -919,7 +1219,14 @@ export class Game {
     if (p.parts.drill < 2) return { text: 'Get Drill 2, the salt below 700 m is too hard for this one', x: SHIP_X, y: 0 };
     if (!this.reached(2)) return { text: 'Go through Dead Air, around 700 m' };
     if (!p.camp) return { text: `Repair Camp Tallow: ${CAMP_REPAIR.map(([n, k]) => `${Math.min(k, p.cargo[ID[n]] ?? 0)} of ${k} ${n.toLowerCase()}`).join(', ')} on board`, ...at('camp') };
-    if (!p.said.includes('crush')) return { text: 'Follow the voice down to 1,400 m' };
-    return { text: 'Chapter one is done. Dig wherever you like' };
+    if (this.fight && !p.fish) return { text: 'Stand on the shore with your lamp on. Hit the fish while it is stuck' };
+    if (!p.fish) return p.lake ? { text: 'Face the Old Fish', x: p.lake.x + 4, y: p.lake.y + 5 } : { text: `Follow the voice down, past ${FISH.toLocaleString('en-US')} m` };
+    if (!p.ribs) return this.need(RIBS) ? { text: 'Build the Ribbed hull in the ship workshop', x: SHIP_X, y: 0 } : { text: 'Ribbed hull: ' + RIBS.map(([n, k]) => `${Math.min(k, got(n))} of ${k} ${n.toLowerCase()}`).join(', ') };
+    if (p.parts.drill < 3) return { text: 'Get Drill 3, the ground below the Crush is harder', x: SHIP_X, y: 0 };
+    if (!this.reached(3)) return { text: 'Go through the Crush, around 1,400 m' };
+    if (p.words.length < 3) return { text: p.words.length ? `Teach Murmur ${3 - p.words.length} more words` : 'Somebody at 1,800 m is repeating your radio', ...at('murmur') };
+    if (!p.said.includes('deck')) return { text: 'Dig down to 2,200 m' };
+    if (p.truffle === 'new') return { text: 'Somebody is snoring inside the Great Cap', ...at('truffle') };
+    return { text: 'Chapter two is done. Dig wherever you like' };
   }
 }

@@ -4,7 +4,7 @@ Every art pack below is marked CC0 on its OpenGameArt page (checked on 30 Decemb
 
 | Pack | Artist | Used for |
 |---|---|---|
-| [Warped Caves](https://opengameart.org/content/warped-caves-pixel-art-pack) | ansimuz | Rock, plants, ice crab, garden background |
+| [Warped Caves](https://opengameart.org/content/warped-caves-pixel-art-pack) | ansimuz | Rock, plants, ice crab, garden and Bloom backgrounds |
 | [Sideview Sci-Fi](https://opengameart.org/content/sideview-sci-fi-patreon-collection) | ansimuz | Tracks and engine of the digger, the ship, metal plates, the Diver, IRIS |
 | [Underwater Diving](https://opengameart.org/content/underwater-diving-pack) | ansimuz | Blue Shafts and Brine Dark backgrounds, brine jaw |
 | [Mountain at Dusk](https://opengameart.org/content/mountain-at-dusk-background) | ansimuz | Sky and mountains |
@@ -12,8 +12,10 @@ Every art pack below is marked CC0 on its OpenGameArt page (checked on 30 Decemb
 | [GothicVania Swamp](https://opengameart.org/content/gotthicvania-swamp) | ansimuz | Spiders and Bertha |
 | [Magic Cliffs](https://opengameart.org/content/magic-cliffs-environment) | ansimuz | The tree in the garden |
 | [Cave Tileset](https://opengameart.org/content/cave-tileset-4) | GrafxKid | The old mine in the Frost Field |
-| [Platshrooms](https://opengameart.org/content/platshrooms) | surt | Garden mushrooms |
+| [Platshrooms](https://opengameart.org/content/platshrooms) | surt | Every mushroom, including Murmur and Old Truffle |
 | [Gnomes](https://opengameart.org/content/gnomes) | AntumDeluge | The gnomes |
+| [Mages rework](https://opengameart.org/content/mages-rework) | AntumDeluge | Hedge mages |
+| [Witch](https://opengameart.org/content/witch-0) | PixelABCD | The Witch |
 | [496 RPG icons](https://opengameart.org/content/496-pixel-art-icons-for-medievalfantasy-rpg) | 7Soul1 | Most ores, the weapons, most machine parts |
 | [CC0 Mineral Icons](https://opengameart.org/content/cc0-mineral-icons) | collected by AntumDeluge | Lithium and spring steel |
 | [Minery icons](https://opengameart.org/content/minery-icons) | thekingphoenix | The miner's helmet, the drill, lamp and cargo pictures |

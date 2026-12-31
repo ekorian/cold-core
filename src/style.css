@@ -29,6 +29,7 @@ b, h1, h2, h3 { font-family: var(--pix); font-weight: 400; letter-spacing: .02em
 #info { position: absolute; right: 18px; top: 14px; display: grid; justify-items: end; gap: 6px; font-size: 21px; line-height: 1; }
 #info .big { font-size: 40px; }
 #info .zone { color: var(--mute); }
+#info .signal { color: var(--violet); }
 #info .cr { color: var(--gold); }
 #goal { position: absolute; top: 14px; left: 50%; translate: -50% 0; font-size: 20px; line-height: 1.1; padding: 6px 14px; background: rgba(10,17,29,.72); max-width: min(440px, 42vw); text-align: center; text-wrap: balance; }
 #goal:empty { display: none; }
