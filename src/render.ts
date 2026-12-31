@@ -37,6 +37,7 @@ export class Renderer {
   readonly canvas: HTMLCanvasElement;
   scale = 2; vw = 640; vh = 360;
   camX = 0; camY = 0;
+  private anchor = 0.5;
   tick = 0;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -54,7 +55,10 @@ export class Renderer {
   resize() {
     const d = devicePixelRatio || 1, w = Math.round(innerWidth * d), h = Math.round(innerHeight * d);
     this.canvas.width = w; this.canvas.height = h;
-    this.scale = Math.max(1, Math.floor(Math.min(w / 560, h / 320)));
+    const touch = document.body.classList.contains('touch'), tall = h > w;
+    // on a phone the picture is closer, and in portrait the digger sits above the thumbs
+    this.scale = Math.max(1, touch ? Math.floor(Math.min(w / (tall ? 330 : 520), h / (tall ? 480 : 230)) * 2) / 2 : Math.floor(Math.min(w / 560, h / 320)));
+    this.anchor = touch && tall ? 0.48 : 0.5;
     this.vw = Math.ceil(w / this.scale); this.vh = Math.ceil(h / this.scale);
     this.buf.width = this.vw; this.buf.height = this.vh;
     this.dark.width = Math.ceil(this.vw / 4) + 1; this.dark.height = Math.ceil(this.vh / 4) + 1;
@@ -76,7 +80,7 @@ export class Renderer {
     return { x: (px * k + this.left) / T, y: (py * k + this.top) / T };
   }
   private get left() { return Math.round(this.camX - this.vw / 2); }
-  private get top() { return Math.round(this.camY - this.vh / 2); }
+  private get top() { return Math.round(this.camY - this.vh * this.anchor); }
 
   dirty(x: number, y: number) {
     for (const cy of new Set([Math.floor((y - 1) / CH), Math.floor((y + 1) / CH)])) {

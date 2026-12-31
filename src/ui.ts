@@ -56,7 +56,12 @@ export class UI {
   private readonly keys: Controls;
   private readonly sound: Sound;
 
-  constructor(keys: Controls, sound: Sound) { this.keys = keys; this.sound = sound; }
+  constructor(keys: Controls, sound: Sound) {
+    this.keys = keys;
+    this.sound = sound;
+    // on a phone the messages sit right under the gauges, however many there are
+    new ResizeObserver(() => document.body.style.setProperty('--gauges', `${Math.max($('#bars').offsetHeight, $('#info').offsetHeight)}px`)).observe($('#bars'));
+  }
 
   attach(g: Game) {
     this.game = g;
@@ -141,7 +146,8 @@ export class UI {
     const box = $('#toasts');
     while (box.children.length > (this.keys.touch ? 0 : 1)) box.firstChild!.remove();
     box.append(e);
-    setTimeout(() => e.remove(), time * 1000);
+    document.body.classList.add('talking');
+    setTimeout(() => { e.remove(); document.body.classList.toggle('talking', box.children.length > 0); }, time * 1000);
   }
 
   // ---- conversations

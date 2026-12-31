@@ -52,10 +52,10 @@ export class TouchPad {
     const bar = document.createElement('div');
     bar.className = 'actions';
     for (const a of ['scan', 'ice', 'lamp', 'rope', 'cargo', 'map', 'pause'] as Action[]) {
-      const b = this.button('small', ART[a], LABEL[a]);
+      const b = this.button('small ' + a, ART[a], LABEL[a]);
       b.addEventListener('click', () => keys.onAction(a));
       this.small[a] = b;
-      bar.append(b);
+      if (a === 'pause') this.root.append(b); else bar.append(b);
     }
     this.use.type = 'button';
     this.use.className = 'btn go use';
