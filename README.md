@@ -2,7 +2,7 @@
 
 A 2D digging game for the browser. You drive a digging machine, collect ore, sell it at your crashed ship, buy better parts and go deeper. It starts as a normal mining job. It does not stay one.
 
-This version has the first two chapters: 2,200 metres, about two to four hours.
+This version has the first three chapters: 3,000 metres, about three to six hours.
 
 ## Play
 
@@ -35,16 +35,17 @@ Keys follow their place on the keyboard, so on a French keyboard you drive with 
 
 ## What is in this version
 
-- Four zones: the Frost Field, the Blue Shafts, the Brine Dark and the Bloom. Every world is random, and a world number brings the same one back.
+- Five zones: the Frost Field, the Blue Shafts, the Brine Dark, the Bloom and Hull Nine. Every world is random, and a world number brings the same one back.
 - An empty screen at the start. Each gauge appears the first time it matters, and stays.
-- Selling, thirteen upgrades, four weapons, and two barriers that need equipment: Dead Air and the Crush.
+- Selling, fifteen upgrades, five weapons, and three barriers that need equipment: Dead Air, the Crush and a wall of hot rock.
 - Ice crabs, shaft spiders, brine jaws and hedge mages. Bertha and Old Truffle can be fought or befriended. The Old Fish has to be faced.
 - The Bloom: giant mushrooms you can bounce on, vents that carry you up, and tunnels that grow shut behind you.
 - The Great Cap, one mushroom with a whole biome inside. Some of what grows there makes you tiny, or turns gravity around.
+- Hull Nine, a sorcerers' castle inside a buried ship: halls, sealed cabins, lifts that run on spells, a night train, a deck that belongs to the bees, and forty-one parked diggers.
 - Old Ambrose the gardener at 650 m, Camp Tallow, a base you can repair, and Murmur, a mushroom that learned to talk from your radio.
-- Three machines, three paints and five drivers.
+- Four machines, three paints and six drivers.
 
-Planned after this: Hull Nine, the Red Decks, the Memory Stacks and the Cold Core.
+Planned after this: the Red Decks, the Memory Stacks and the Cold Core.
 
 ## Code
 

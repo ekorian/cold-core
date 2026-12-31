@@ -100,6 +100,7 @@ THEMES = {
     'amber': ['#2a0f04', '#6b2f08', '#b9650f', '#f0a92a', '#fff0a6'],
     'pink': ['#2a1420', '#6a3448', '#b8748a', '#f0bcc4', '#fff4f0'],
     'bloom': None, 'flesh': ['#2a0f2e', '#6b2a5e', '#b0527e', '#e8a0a0', '#ffe6d2'], 'hedge': ['#0a1c1c', '#17483c', '#2f8a5a', '#8ce07a', '#f0ffc0'],
+    'hot': ['#141a0c', '#33421a', '#5f7a26', '#a3cc3a', '#efff9c'], 'honey': ['#2a1204', '#7a3a0a', '#c87a14', '#f0ac2e', '#fff0a6'],
     'wood': ['#1c100c', '#4a2c1c', '#7a4c2c', '#b07a44', '#e8c088'],
 }
 
@@ -130,6 +131,10 @@ ITEMS = [  # name, icon, colour (None keeps the icon as drawn)
     ('Biogel', 'I_Bottle03', '#d66cff'), ('Neural coral', 'ORE', '#ff7fb0'), ('Seed core', 'I_Jade', '#b8ff6a'), ('Osmium', 'I_Rock05', '#6fa0e6'),
     ('Pressed gem', 'I_Diamond', '#7fe0ff'), ('Gill plank', 'E_Wood04', None), ('Bouncecap', 'I_C_Mushroom', '#ff5a4f'), ('Shrinkcap', 'I_C_Mushroom', '#5fb4ff'),
     ('Upcap', 'I_C_Mushroom', '#ffd23f'), ('Blackcap', 'I_C_Mushroom', '#4a4660'), ('Moonmilk', 'I_Bottle03', '#f4f1ff'), ('Truffle heart', 'I_C_Nut', None),
+    # Hull Nine
+    ('Circuit slab', 'E_Metal06', None), ('Access key', 'I_Key05', None), ('Superconductor', 'ORE', '#7de3ff'), ('Crew log', 'I_Book', None),
+    ('Boron crystal', 'I_Crystal03', '#c8b4ff'), ('Radium salt', 'I_Crystal03', '#7dffb0'), ('Pitchblende', 'I_Rock05', '#a3d83a'),
+    ('Royal jelly', 'I_Bottle03', '#ffe27a'), ('Amber wax', 'I_GoldBar', None), ('Singing comb', 'E_Gold01', None),
 ]
 
 
@@ -186,9 +191,10 @@ def gear():
         'rivet': rpg('I_Cannon01'),
         'arc': ramp(rpg('I_Cannon03'), ['#0a1430', '#2a4a9c', '#5aa8f0', '#b8f0ff', '#ffffff']),
         'frost': ramp(rpg('W_Gun003'), ['#0a2030', '#1f6a8c', '#4fc4e8', '#c0f4ff', '#ffffff']),
+        'magnet': rpg('I_Cannon04'),
         'drill': mine(1, 1), 'hull': rpg('E_Metal04'), 'oxygen': rpg('P_Blue06'), 'battery': rpg('S_Thunder01'), 'cargo': mine(1, 4),
         'lamp': mine(0, 0), 'jets': rpg('S_Fire03'), 'scanner': rpg('I_Telescope'),
-        'ribs': rpg('E_Metal03'),
+        'ribs': rpg('E_Metal03'), 'lining': ramp(rpg('I_SilverBar'), ['#10131c', '#3a4256', '#6d7a94', '#a8b4c8', '#e4eaf4']),
         'rebreather': ramp(rpg('C_Elm04'), ['#1c0f08', '#6b3a14', '#c8862e', '#ffd27a', '#fff6d8']),
     }
     sheet = Image.new('RGBA', (32 * len(G), 32))
@@ -207,6 +213,7 @@ PAINT = {
                ['#0a1630', '#1c4a8c', '#3a8ad8', '#86c8ff', '#e6f6ff']],
     'spider': [['#1a1024', '#4a2f6e', '#8a5cc4', '#c8a0f4', '#f4e6ff'], ['#0a201c', '#1f5a4a', '#3fa07c', '#9ae0b8', '#e8fff0'],
                ['#240e14', '#6a2434', '#c04a5c', '#f49aa0', '#ffe8e4']],
+    'bee': [['#2a1608', '#8a5a10', '#e0a41a', '#ffd84a', '#fff3a8'], ['#1a0f24', '#5a3a7a', '#a878d0', '#dcb8f4', '#f8f0ff'], ['#0a2018', '#2a6a50', '#58b088', '#b0ecc8', '#f0fff6']],
     'cap': [['#2a0f14', '#8a2f34', '#d85a50', '#ffa890', '#ffeadd'], ['#0c1c2a', '#2a5a7a', '#4a9ac8', '#a0d8f0', '#f0fbff'],
             ['#1c1430', '#4a3a78', '#8a6ac8', '#ccb0f4', '#f8f0ff']],
 }
@@ -271,6 +278,22 @@ def cap_body(i, pal):
     return g
 
 
+def bee_body(i, pal):
+    g, o = body(i, pal), Image.new('RGBA', (CW, CH))
+    q = g.load()
+    for x in range(8, 54):
+        for y in range(CH - 58, CH - 22):
+            if q[x, y][3] and (x // 7) % 2 and max(q[x, y][:3]) > min(q[x, y][:3]) + 20:
+                v = max(q[x, y][:3])
+                q[x, y] = (v // 5, v // 6, v // 5, 255)
+    d, w = ImageDraw.Draw(o), (0, 8)[i % 2]
+    for dx in (0, 14):
+        d.ellipse((14 + dx, 2 + w, 34 + dx, 38 + w // 2), fill=(214, 240, 255, 210), outline=rgba('#6a94b8'))
+        d.line((24 + dx, 8 + w, 26 + dx, 34), fill=rgba('#9cc4e0'))
+    o.alpha_composite(g)
+    return o
+
+
 def drill(k, cols=('#f3f8fc', '#b9c5d2', '#74829a', '#3b4256')):
     o = Image.new('RGBA', (34, 30))
     d = ImageDraw.Draw(o)
@@ -289,7 +312,7 @@ def drill(k, cols=('#f3f8fc', '#b9c5d2', '#74829a', '#3b4256')):
 
 
 def machines():
-    kinds = {'digger': body, 'spider': spider_body, 'cap': cap_body}
+    kinds = {'digger': body, 'spider': spider_body, 'cap': cap_body, 'bee': bee_body}
     sheet = Image.new('RGBA', (CW * 4, CH * 3 * len(kinds)))
     for j, (k, fn) in enumerate(kinds.items()):
         for v in range(3):
@@ -349,8 +372,16 @@ def ambrose():
     return r
 
 
-def witch():
-    im, r = Image.open(PACKS + 'witch/mio_run.gif'), []
+def gif(path):
+    im, r = Image.open(PACKS + path), []
+    for i in range(im.n_frames):
+        im.seek(i)
+        r.append(im.convert('RGBA'))
+    return r
+
+
+def witch(name='mio_run'):
+    im, r = Image.open(PACKS + f'witch/{name}.gif'), []
     for i in range(im.n_frames):
         im.seek(i)
         f = im.convert('RGBA')
@@ -358,6 +389,15 @@ def witch():
         f.putalpha(f.getchannel('A').point(lambda v: 255 if v > 120 else 0))
         r.append(f)
     return r
+
+
+def tansy():
+    """The same witch in blue."""
+    return [ramp(f, ['#0c1430', '#23407a', '#4f7ac8', '#a8ccff'], 1, lambda r, g, b: r > g + 12 and b > g + 12) for f in witch('mio_magic')]
+
+
+def conductor():
+    return [ramp(f, ['#0c1024', '#1f2a5c', '#3f56a8', '#8ca8e8'], 1, lambda r, g, b: r > g + 12 and r < 175) for f in frames(load('gothicvania-town/hat-man-idle.png'), 39)]
 
 
 def people():
@@ -368,6 +408,7 @@ def people():
         'weaver': [hue(f, -70, .85, 1.05) for f in frames(load(town + 'woman-idle.png'), 37)],
         'diver': diver(),
         'witch': witch(),
+        'mage': [load('mages-rework/mage-light.png').crop((x * 24, 32, x * 24 + 24, 64)) for x in (0, 1, 2, 1)],
     }
     sheet, info = Image.new('RGBA', (64 * 4, 56 * len(drivers))), {}
     for j, (k, fr) in enumerate(drivers.items()):
@@ -397,6 +438,12 @@ def sprites():
         'truffle': [shroom(0, 0, 162, 98, 96, 95)],
         'murmur': [shroom(2, 0, 97, 98, 64, 95)],
         'capling': [double(shroom(c, r, 48, 110, 16, 18)) for c, r in ((0, 0), (0, 1), (0, 2))],
+        'sorcerer': same_box([flip(hue(f, 0, 1, 1.25)) for f in frames(load('gothicvania-church/wizard.png'), 81)[4:13]]),
+        'bee': same_box(gif('wasp/waspy_boi_2.gif')[:2]),
+        'tansy': same_box(tansy()),
+        'kest': same_box([hue(f, 90, .8, 1) for f in diver()]),
+        'conductor': same_box(conductor()),
+        'fire': frames(load('gothicvania-church/fireball.png'), 26),
         'gnome': same_box([gn.crop((c * 48, 64, c * 48 + 48, 128)) for c in range(3)]),
     }
     y, info = 0, {}
@@ -444,7 +491,9 @@ def portraits():
     spider = hue(load('gothicvania-swamp/spider1.png'), -60, 1.1, 1.1)
     fish = frames(load('underwater-diving/fish-big.png'), 54)[0]
     P = {'iris': iris(), 'okonjo': face, 'ambrose': pic(ambrose()[6][0], '#2f5a4a', 3, 14), 'bertha': pic(spider, '#123a75', 3, 20), 'fish': pic(fish, '#0f3238', 1.7, 18),
-         'murmur': pic(shroom(2, 0, 97, 98, 64, 95), '#4a1c66', 1.4, 14), 'truffle': pic(shroom(0, 0, 162, 98, 96, 95), '#3a1430', 1, 16)}
+         'murmur': pic(shroom(2, 0, 97, 98, 64, 95), '#4a1c66', 1.4, 14), 'truffle': pic(shroom(0, 0, 162, 98, 96, 95), '#3a1430', 1, 16),
+         'kest': load('cyberpunk-portraits/Cyber_Faces_002.png').crop((96, 96, 192, 192)), 'tansy': pic(tansy()[0], '#2c3f78', 2, 6),
+         'conductor': pic(conductor()[0], '#4a3a2a', 2.6, 12), 'bee': pic(gif('wasp/waspy_boi_2.gif')[0], '#8a4a10', 2, 26)}
     sheet = Image.new('RGBA', (96 * len(P), 96), rgba('#142131'))
     for i, p in enumerate(P.values()):
         sheet.alpha_composite(p.convert('RGBA'), (i * 96, 0))
@@ -519,6 +568,33 @@ def scenery():
     bloom.alpha_composite(glow, (0, 0))
     bloom.alpha_composite(glow.transpose(Image.FLIP_TOP_BOTTOM), (0, 176))
     save(dim(bloom, .62), 'back3')
+    # castle windows and torches on the walls of the ark
+    wall = load('gothicvania-church/backgrounds.png')
+    arch = Image.new('RGBA', (224, 192), wall.getpixel((4, 4)))
+    arch.alpha_composite(wall.crop((0, 0, 160, 192)), (0, 0))
+    arch.alpha_composite(wall.crop((560, 0, 624, 192)), (160, 0))
+    save(ramp(arch, ['#141c3c', '#2c3f78', '#5a78b8', '#f0c878', '#fff4c8']), 'back4')
+    train = load('pixel-train/z_0.png').crop((131, 0, 580, 97))
+    q = train.load()
+    for y in range(train.height):
+        for x in range(train.width):
+            r, g, b, a = q[x, y]
+            if b > 180 and r < 120:
+                q[x, y] = (255, 214, 120, 255)
+            elif y > 84 or (r > 200 and g > 90 and b < 60 and x < 4):
+                q[x, y] = (r, g, b, a) if y < 95 else (0, 0, 0, 0)
+    save(train, 'train')
+    comb = Image.new('RGBA', (108, 90))
+    d, rnd = ImageDraw.Draw(comb), random.Random(4)
+    shade = [('#3a1a06', '#5a2a0a', '#260f03'), ('#5a2e08', '#7a420c', '#3a1a04'), ('#7a460c', '#9a5e14', '#4a2606')]
+    for j in range(7):
+        for i in range(-1, 7):
+            c = shade[[0, 0, 1, 1, 2][int(random.Random((i % 6) * 7 + (j % 6) * 31).random() * 5)]]
+            x, y = i * 18 + (9 if j % 2 else 0), j * 15
+            for k in range(16):
+                w = 8 if 4 <= k <= 11 else 8 - 2 * (4 - k if k < 4 else k - 11)
+                d.line((x + 8 - w, y + k, x + 7 + w, y + k), fill=rgba(c[1] if k < 5 else c[0] if k < 12 else c[2]))
+    save(comb, 'hive')
     cliffs = load('magic-cliffs/tileset.png')
     town = 'gothicvania-town/'
     ship = double(tight(load('sideview-sci-fi/spaceship-unit.png').crop((0, 0, 106, 77))))
@@ -537,6 +613,14 @@ def scenery():
         'plate': ramp(panel, steel), 'platetop': ramp(pan, steel), 'icicle': ic((160, 48, 176, 72), 'ice'),
         'web': web(64), 'flowers': flower_heads(), 'water': ramp(ROCK.crop((352, 48, 368, 80)), ['#0d3a44', '#1a6a70', '#4fb0a8', '#c8fff0']),
     }
+    cells = Image.new('RGBA', (96, 64))
+    for sx, sy, dx, dy in ((320, 32, 0, 0), (416, 32, 48, 0), (320, 80, 0, 32), (416, 80, 48, 32)):
+        cells.alpha_composite(plate.crop((sx, sy, sx + 48, sy + 32)), (dx, dy))
+    P['panel'] = ramp(cells, steel)
+    P['pod'] = load('sideview-sci-fi/cryo-pod.png')
+    P['server'] = load('sideview-sci-fi/server-gabinetes.png')
+    P['elevator'] = load('sideview-sci-fi/elevator.png')
+    P['rail'] = tight(load('gothicvania-church/tileset.png').crop((190, 90, 274, 146)))
     for i, (c, r) in enumerate(((0, 1), (0, 2), (1, 0), (1, 1))):
         P[f'big{i}'] = shroom(c, r, 162, 98, 96, 95)
         P[f'mid{i}'] = shroom(c, r, 97, 98, 64, 95)

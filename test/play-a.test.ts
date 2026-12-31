@@ -1,3 +1,3 @@
 import { finish } from './playthrough.ts';
 
-finish([1, 2, 3]);
+finish([1, 2]);

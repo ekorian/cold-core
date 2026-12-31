@@ -28,7 +28,7 @@ export function stand(g: CanvasRenderingContext2D, name: Prop, x: number, floor:
 }
 
 /** Creatures look right in the sheet when `right` is true for them. */
-const FACES_RIGHT: Record<string, boolean> = { crab: false, spider: true, fish: true, bertha: true, ambrose: true, gnome: true, oldfish: true, mage: true, truffle: true, murmur: true, capling: true };
+const FACES_RIGHT: Record<string, boolean> = { crab: false, spider: true, fish: true, bertha: true, ambrose: true, gnome: true, oldfish: true, mage: true, truffle: true, murmur: true, capling: true, sorcerer: false, bee: true, tansy: true, kest: true, conductor: true, fire: true };
 export function sprite(g: CanvasRenderingContext2D, name: Sprite, frame: number, x: number, floor: number, left = false) {
   const [sy, w, h, n] = meta.sprites[name], i = ((Math.floor(frame) % n) + n) % n;
   g.save();
@@ -58,7 +58,7 @@ export function machine(g: CanvasRenderingContext2D, look: Look, frame: number, 
     g.fillRect(wx, wy, ww, 5);
     const keys = Object.keys(meta.drivers), row = keys.indexOf(look.d), [n, w, h, cx] = meta.drivers[look.d as 'miner'];
     const sx = Math.max(0, cx - (ww >> 1)), sw = Math.min(ww, w - sx);
-    g.drawImage(IMG.drivers, (Math.floor(frame / 6) % n) * 64 + sx, row * 56 + 56 - h + ({ miner: 4, witch: 13 }[look.d] ?? 0), sw, wh - 1, wx + Math.max(0, (ww >> 1) - cx), wy + 1, sw, wh - 1);
+    g.drawImage(IMG.drivers, (Math.floor(frame / 6) % n) * 64 + sx, row * 56 + 56 - h + ({ miner: 4, witch: 13, mage: 4 }[look.d] ?? 0), sw, wh - 1, wx + Math.max(0, (ww >> 1) - cx), wy + 1, sw, wh - 1);
   }
   g.drawImage(IMG.machines, f * MW, (meta.machine.order.indexOf(look.m) * 3 + look.v) * MH, MW, MH, 0, 0, MW, MH);
 }

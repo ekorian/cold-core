@@ -10,6 +10,8 @@
   "bloom",
   "flesh",
   "hedge",
+  "hot",
+  "honey",
   "wood"
  ],
  "items": [
@@ -42,13 +44,24 @@
   "Upcap",
   "Blackcap",
   "Moonmilk",
-  "Truffle heart"
+  "Truffle heart",
+  "Circuit slab",
+  "Access key",
+  "Superconductor",
+  "Crew log",
+  "Boron crystal",
+  "Radium salt",
+  "Pitchblende",
+  "Royal jelly",
+  "Amber wax",
+  "Singing comb"
  ],
  "gear": [
   "flare",
   "rivet",
   "arc",
   "frost",
+  "magnet",
   "drill",
   "hull",
   "oxygen",
@@ -58,6 +71,7 @@
   "jets",
   "scanner",
   "ribs",
+  "lining",
   "rebreather"
  ],
  "machine": {
@@ -72,7 +86,8 @@
   "order": [
    "digger",
    "spider",
-   "cap"
+   "cap",
+   "bee"
   ]
  },
  "drivers": {
@@ -105,6 +120,12 @@
    29,
    40,
    15
+  ],
+  "mage": [
+   4,
+   16,
+   31,
+   7
   ]
  },
  "sprites": {
@@ -168,8 +189,44 @@
    32,
    3
   ],
-  "gnome": [
+  "sorcerer": [
    547,
+   63,
+   53,
+   9
+  ],
+  "bee": [
+   601,
+   37,
+   26,
+   2
+  ],
+  "tansy": [
+   628,
+   29,
+   39,
+   3
+  ],
+  "kest": [
+   668,
+   32,
+   36,
+   4
+  ],
+  "conductor": [
+   705,
+   16,
+   45,
+   4
+  ],
+  "fire": [
+   751,
+   26,
+   26,
+   3
+  ],
+  "gnome": [
+   778,
    14,
    22,
    3
@@ -216,7 +273,11 @@
   "bertha",
   "fish",
   "murmur",
-  "truffle"
+  "truffle",
+  "kest",
+  "tansy",
+  "conductor",
+  "bee"
  ],
  "props": {
   "ship": [
@@ -285,117 +346,147 @@
    64,
    94
   ],
-  "crates": [
+  "elevator": [
    0,
+   227,
+   67,
+   89
+  ],
+  "pod": [
+   68,
+   227,
+   59,
+   87
+  ],
+  "crates": [
+   128,
    227,
    73,
    68
   ],
   "web": [
-   74,
+   202,
    227,
    64,
    64
   ],
-  "plant0": [
-   139,
+  "panel": [
+   267,
    227,
+   96,
+   64
+  ],
+  "server": [
+   364,
+   227,
+   65,
+   55
+  ],
+  "rail": [
+   430,
+   227,
+   80,
+   52
+  ],
+  "plant0": [
+   0,
+   317,
    30,
    48
   ],
   "plant1": [
-   170,
-   227,
+   31,
+   317,
    30,
    48
   ],
   "plant2": [
-   201,
-   227,
+   62,
+   317,
    30,
    48
   ],
   "plant3": [
-   232,
-   227,
+   93,
+   317,
    30,
    48
   ],
   "shroom": [
-   263,
-   227,
+   124,
+   317,
    23,
    46
   ],
   "shroom2": [
-   287,
-   227,
+   148,
+   317,
    23,
    46
   ],
   "pad": [
-   311,
-   227,
+   172,
+   317,
    23,
    46
   ],
   "plate": [
-   335,
-   227,
+   196,
+   317,
    32,
    32
   ],
   "platetop": [
-   368,
-   227,
+   229,
+   317,
    32,
    32
   ],
   "water": [
-   401,
-   227,
+   262,
+   317,
    16,
    32
   ],
   "barrel": [
-   418,
-   227,
+   279,
+   317,
    24,
    30
   ],
   "bush0": [
-   443,
-   227,
+   304,
+   317,
    22,
    30
   ],
   "bush1": [
-   466,
-   227,
+   327,
+   317,
    22,
    30
   ],
   "bush2": [
-   489,
-   227,
+   350,
+   317,
    22,
    30
   ],
   "bush3": [
-   0,
-   296,
+   373,
+   317,
    22,
    30
   ],
   "icicle": [
-   23,
-   296,
+   396,
+   317,
    16,
    23
   ],
   "flowers": [
-   40,
-   296,
+   413,
+   317,
    91,
    13
   ]

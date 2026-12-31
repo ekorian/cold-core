@@ -1,7 +1,7 @@
 import type { MachineId, DriverId } from './data.ts';
 
-export type Face = 'iris' | 'okonjo' | 'ambrose' | 'bertha' | 'fish' | 'murmur' | 'truffle';
-export const NAMES: Record<Face, string> = { iris: 'IRIS', okonjo: 'Dr. Okonjo', ambrose: 'Old Ambrose', bertha: 'Bertha', fish: 'The Old Fish', murmur: 'Murmur', truffle: 'Old Truffle' };
+export type Face = 'iris' | 'okonjo' | 'ambrose' | 'bertha' | 'fish' | 'murmur' | 'truffle' | 'kest' | 'tansy' | 'conductor' | 'bee';
+export const NAMES: Record<Face, string> = { iris: 'IRIS', okonjo: 'Dr. Okonjo', ambrose: 'Old Ambrose', bertha: 'Bertha', fish: 'The Old Fish', murmur: 'Murmur', truffle: 'Old Truffle', kest: 'Warden Kest', tansy: 'Tansy', conductor: 'The Conductor', bee: 'Accountant Two' };
 
 /** One line on the radio. Each key is said once per save. */
 export const RADIO: Record<string, string> = {
@@ -35,6 +35,16 @@ export const RADIO: Record<string, string> = {
   cap: 'You are inside one single mushroom. It has weather. Some of what grows here can be eaten. Look in your inventory.',
   geiger: 'My counter clicked. It has never clicked before. I had to look up what it is for.',
   deck: 'Stop drilling. That is paint. Under the paint there is steel, and on the steel there is a number.',
+  lining: 'My counter does not like that wall. Hot rock behind the paint. The workshop can make a Lead lining. The Bloom has lead, in grey lumps.',
+  hard4: 'This is hull steel. Drill 4 can do it. Drill 3 can only annoy it.',
+  z4: 'You are inside something. Corridors. Lamps. A window with nothing behind it. I am going to be quiet for a moment and think.',
+  dose: 'You are standing next to hot rock. Do not stay for lunch.',
+  liftUp: 'The lifts have no power, and they still work. Hold up to rise, down to sink. Do not ask me how. I asked. It is spells.',
+  rails: 'There are rails near 2,500 metres. I would say nothing has run on them for 300 years, but they are warm.',
+  horn: 'Was that a horn?',
+  hive: 'Bees. A whole deck of them, with a reception desk. Please do not hit anybody. They keep records.',
+  lostBee: 'That bee has a badge. It works at the Honey Works, around 2,700 metres. I think it would like a lift home.',
+  bell: 'I can hear a bell from below. It is noon, apparently. It is noon every nine minutes.',
   flower: 'Ambrose says his hat will tell you about each trip. I checked. It is a hat.',
 };
 
@@ -54,6 +64,9 @@ export const OKONJO = [
   { at: 710, text: 'A salt sea, with no wind and small waves. Something is making the waves.' },
   { at: 1420, text: 'Mushrooms as tall as houses, and small people in hoods who study them. We should compare notes. They threw something at your drill? Then later.' },
   { at: 1850, text: 'One mushroom with weather inside. If it is asleep, feed it something sweet. Biogel, I think. Five should do.' },
+  { at: 2300, text: 'So the sorcerers live in a spaceship and think the lifts are magic. I explained lifts to one on the radio. They wrote it down as a poem.' },
+  { at: 2700, text: 'I analysed the honey. It is honey. I analysed it again, with toast.' },
+  { at: 2990, text: 'Forty-one diggers, all with your seat position. I checked your file. It has one page, and the page is new.' },
   { at: 2190, text: 'Paint. In our colour. With a deck number, in our handwriting. I am going to need the big notebook.' },
   { at: 1300, text: 'I compared the voice in the signal with your voice. I would like to run it again before I say anything.' },
 ];
@@ -86,6 +99,62 @@ export const MURMUR = {
   all: 'Ten words! Now I can say: the cobalt is under the biogel. It is not true, but I can say it. Take this hat. A witch left it, and she was much too loud.',
 };
 
+export const OTHER = 'A digger, just like yours. The number on the door is 39. The seat is set to your height. There is a sandwich box on it, and it is your sandwich box. It is empty and washed.';
+
+export const TANSY = {
+  first: 'You drove THROUGH THE WALL. With a spell on the front of your cart that eats steel! I am Tansy. I am a sorcerer, second class. Teach me a word of it. Please.',
+  words: [
+    { word: 'Gasket', reply: 'Gasket. GASKET. Oh, that is a strong one. The kettle just apologised to me.' },
+    { word: 'Torque', reply: 'Torque! My hat is spinning. Is it supposed to spin? I like it.' },
+    { word: 'Warranty', reply: 'Warranty... Everything in the room went very quiet. I will only use that one in an emergency.' },
+  ],
+  done: 'Three words! That makes you my teacher and me your apprentice, or the other way round. Take my spare hood. And I can put spells on your weapons, if you pay for the candles.',
+  idle: ['My grandmother said the lifts were once moved by something called "maintenance". A powerful being, I think.', 'The others throw fire. It is always the same arc. They only learned the one page.', 'We found a book called Emergency Procedures. It is the holiest book we have. Step one is: remain calm.'],
+};
+
+export const KEST = {
+  first: 'Badge, please. No badge? Finally, somebody new. Do you know how long it has been? Do not answer. I am not cleared for that.',
+  again: ['Number %. That is not the number you had last time. I have to make a new badge. I love making badges.', 'The sorcerers bring me soup on Fridays. I do not know which day is Friday. They do not either. We agree on it.', 'What is behind the door? I guard it. I do not look at it. That would be a different job.'],
+  book: 'There is a visitor book on his table. Your signature is in it eleven times. The last one says: do not go to 2,800.',
+};
+
+export const CONDUCTOR = {
+  ticket: 'Good evening. Ticket, please. No ticket? Then that will be 500 credits, once, for all time. We have never had a passenger, so I made up the price.',
+  aboard: 'All aboard. That is you. I have never missed a stop. Nobody has ever got off at one, either. Where to?',
+};
+
+export const BEES = {
+  first: 'Four hundred and six, four hundred and seven, four hundred and... oh. A visitor. I am Accountant Two. Accountant One is on holiday. Since the crash. One, two, three...',
+  idle: 'We are six workers short. They went out for flowers and turned left. If you find them, bring them home. And we pay triple for frozen bugs and seed cores. Do not ask what for.',
+  back: 'They are back! All six! The numbers are correct! I have to sit down. I have to count sitting down. Take this. The floor will not stick to you any more, and your cart may call itself one of us.',
+  shut: 'The Honey Works is closed. You know why. Come back in % trips, and bring a better mood.',
+};
+
+export const GRAVES = 'Forty-one diggers, neatly parked, in order. All empty. All with the seat set to your height. Number 1 is white and very old. Behind number 41 there is a free space, with a 42 painted on the floor.';
+export const TRUTH = [
+  'You went to 2,800. I was going to tell you. I have been going to tell you for some time.',
+  'There is a printer behind my wall. When you stop answering, I print the next you. Same hands, same memories up to the first morning, same sandwich. You are number %.',
+  'And it has not been six days. It has been longer. I say forty days because the ones who knew the real number stopped digging. I am sorry. Everything in the shop is ten percent off. I know that is not the same thing.',
+];
+
+/** Found in Hull Nine, in this order. */
+export const LOGS = [
+  'Day 1. We have landed. Hard, but in one piece, mostly. The captain says six days until we fly again.',
+  'Day 6. The captain says forty days.',
+  'Day 9. Somebody labelled the kettle "biohazard". It is only Marta\'s tea. The label stays.',
+  'Day 31. The gardener has planted tulips on deck 2, in the corridor. Nobody has the heart to tell him. They are coming up.',
+  'Day 40. The captain says forty days.',
+  'Day 112. The children play a game where one is the lift and the others pray to it. It is quite funny.',
+  'Day 390. The lift broke. The children fixed it. We did not ask how.',
+  'Day 1,204. Marta\'s grandson wears a hood now. He says it helps him talk to the heating.',
+  'Year 11. We sent somebody down in the digger to look at the engine. They came back quiet, and asked for a room without windows.',
+  'Year 11. They went down again. The heating stopped. All of it, everywhere, at the same moment.',
+  'Year 11. The one from the digger recorded a message and put it on repeat. Then they walked back in to the printer room.',
+  'Year 60. The hoods have a bell now. They ring it for the furnace, so it does not feel forgotten.',
+  'Year 114. A small mushroom on deck 4 said good morning to me. I said good morning back. What else do you do?',
+  'Year 201. I am the last one who can read this. The others say it is a spell book. Maybe it is. Good night. Water the beans.',
+];
+
 export const TRUFFLE = {
   first: 'Zzz. Five more centuries. Zzz. If that is breakfast, leave it by the stem.',
   treat: 'Mmm. Sweet. You may stay. Something small has grown on your roof. That happens to people I like. I can also throw you home, if you ask nicely.',
@@ -97,12 +166,17 @@ export const UNLOCK: Record<MachineId | DriverId, string> = {
   digger: '', miner: '',
   spider: 'New machine: Spider Legs. Change it in the garage at the ship.',
   cap: 'New machine: Toadstool. It heals one hit per trip. Change it in the garage at the ship.',
+  bee: 'New machine: The Bumble. It nearly flies.',
+  mage: 'New driver: The Apprentice. Weapons use less power.',
   witch: 'New driver: The Witch. Mushrooms last twice as long.',
   explorer: 'There was a hat in that pod. New driver: The Explorer. Change in the garage.',
   weaver: 'New driver: The Weaver. Shaft spiders will leave you alone.',
   diver: 'An old locker, and a good suit in it. New driver: The Diver.',
 };
 
-export const THE_END = 'A painted wall, straight across the planet. White, a little scratched, and the letters are in your own language: DECK 5. '
-  + 'Behind it something large is humming, and somebody is walking down a corridor. That is where the next chapter starts. '
-  + 'There is still plenty to dig above this line.';
+export const DECK_5 = 'A painted wall, straight across the planet. White, a little scratched, and the letters are in your own language: DECK 5. '
+  + 'My counter is clicking. You will need lead in the hull to go through, and a drill for steel. Somebody is walking up and down behind it.';
+
+export const THE_END = 'A hot steel door, and a bell behind it. The sorcerers call it the furnace. The plan of the ship calls it the furnace too. It is the first thing we have all agreed on. '
+  + 'It is very red down there, and very hot, and something is ringing for lunch. That is where the next chapter starts. '
+  + 'There is still plenty to find above this line.';

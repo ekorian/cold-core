@@ -193,7 +193,7 @@ test('the frost sprayer freezes a creature, and the machine can stand on it', ()
   assert.ok(Math.abs(g.p.y - (1600 - FOES.mage.h)) < 0.05, `at ${g.p.y}`);
 });
 
-test('the Great Cap has its own ground and food, and the painted wall is closed', () => {
+test('the Great Cap has its own ground and food, and the painted wall is closed without lead', () => {
   for (const seed of [1, 22]) {
     const w = makeWorld(seed), found = new Set<number>();
     for (let y = 1840; y < 1980; y++) for (let x = 0; x < W; x++) if (w.inCap(x, y)) found.add(w.get(x, y));
@@ -202,6 +202,6 @@ test('the Great Cap has its own ground and food, and the painted wall is closed'
     const g = new Game(newProgress(seed));
     Object.assign(g.p, { ribs: true, fish: true });
     g.p.parts.drill = 4;
-    for (let x = 0; x < W; x++) assert.equal(g.hardness(x, WALL), 99);
+    for (let x = 0; x < W; x++) assert.equal(g.hardness(x, WALL + 1), 99);
   }
 });

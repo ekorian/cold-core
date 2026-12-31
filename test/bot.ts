@@ -1,5 +1,5 @@
 // A simple scripted player. It uses the same buttons and shop as a person, and proves that the game can be finished.
-import { CAMP_REPAIR, FISH, ID, SHIP_X, UPGRADES, W, WALL, WEAPONS, type WeaponId } from '../src/data.ts';
+import { BOTTOM, CAMP_REPAIR, FISH, ID, QUARTERS, SHIP_X, UPGRADES, W, WALL, WEAPONS, type WeaponId } from '../src/data.ts';
 import { Game, idle, newProgress, type Ev, type Input } from '../src/sim.ts';
 import { isSoft, PLATE } from '../src/world.ts';
 
@@ -16,6 +16,7 @@ export class Bot {
   target = 60;
   trapped = 0; stops = 0;
   private way: [number, number][] = [];
+  private hereX = 0; private hereY = 0; private sink = 0; private loiter = 0;
   private oldX = 0; private oldY = 0;
   private stuck = 0; private lastX = 0; private lastY = 0; private shake = 0;
 
@@ -47,7 +48,7 @@ export class Bot {
     const p = this.g.p;
     if (this.frames % 240 === 0) { if (Math.hypot(p.x - this.oldX, p.y - this.oldY) < 1) this.way = []; this.oldX = p.x; this.oldY = p.y; }
     if (!this.way.length || this.stuck > 45) {
-      const R = this.g.world.rooms, deep = p.words.length >= 3 && p.y > R.murmur.y - 60, c = deep ? R.murmur : R.camp, camp = deep || (p.camp && p.y > c.y - 40);
+      const R = this.g.world.rooms, low = p.quarters && p.y > R.quarters.y - 250, deep = low || (p.words.length >= 3 && p.y > R.murmur.y - 60), c = low ? R.quarters : deep ? R.murmur : R.camp, camp = deep || (p.camp && p.y > c.y - 40);
       const w = this.path((x, y) => (camp ? x > c.x + 1 && x < c.x + c.w - 1 && y === c.y + c.h : y <= 0));
       if (!w) { this.trapped++; this.note(`trapped at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}`); this.g.rescue(); this.state = 'shop'; return; }
       this.way = w;
@@ -82,7 +83,7 @@ export class Bot {
       else { steer(this.shaft); if (this.stuck > 90) i.up = true; }
     } else if (this.state === 'down') {
       i.down = true;
-      if (g.ground && g.dig.cells.some(([x, y]) => g.world.get(x, y) === PLATE) && p.y < WALL - 2) { this.shaft += 9; this.state = 'walk'; } // the metal floor of a room
+      if (g.ground && g.dig.cells.some(([x, y]) => g.world.get(x, y) === PLATE || (p.y > WALL + 9 && g.hardness(x, y) === 99)) && p.y < BOTTOM - 2 && !(p.y > WALL - 2 && p.y < WALL && !p.lining)) { this.shaft += 9; this.state = 'walk'; } // the metal floor of a room
       else if (this.mustLeave()) this.state = 'home';
       else if (p.y >= this.target) { this.state = 'side'; const c = g.world.rooms.camp; if (Math.abs(p.y - c.y - 5) < 1) this.dir = c.x + 6 > p.x ? 1 : -1; }
       if (Math.abs(p.x - this.shaft) > 1.2) { i.down = false; steer(this.shaft); }
@@ -90,10 +91,10 @@ export class Bot {
       if (this.dir > 0) i.right = true; else i.left = true;
       if (this.mustLeave() || Math.abs(p.x - this.shaft) > 45) this.state = 'home';
     } else if (this.state === 'home') {
-      if ((p.camp && g.near === 'camp') || (g.near === 'murmur' && p.words.length >= 5)) { g.lift('ship'); this.state = 'shop'; } else if (g.near === 'murmur') { // rest here and carry on
+      if ((p.camp && g.near === 'camp') || (g.near === 'murmur' && p.words.length >= 5) || (g.near === 'quarters' && p.quarters)) { g.lift('ship'); this.state = 'shop'; } else if (g.near === 'murmur') { // rest here and carry on
         this.dir = -this.dir;
         this.shaft = Math.round(p.x) + 13 * this.dir;
-        this.target = Math.min(WALL - 1, Math.max(p.record, 1800) + 60);
+        this.target = p.lining && p.parts.drill >= 4 ? BOTTOM - 1 : p.said.includes('deck') ? 1980 : Math.min(WALL - 1, Math.max(p.record, 1800) + 60);
         this.way = [];
         this.state = 'walk';
       } else if (p.y < 0.2) { steer(SHIP_X); if (g.docked) this.state = 'shop'; } else {
@@ -101,7 +102,11 @@ export class Bot {
         if (p.power <= 0) { this.note('called the rescue rope'); g.rescue(); this.state = 'shop'; }
       }
     }
+    // floating over a vent or bouncing on a mushroom gets nowhere: hold down for a moment, then turn back
+    if (this.frames % 420 === 0) { if (Math.hypot(p.x - this.hereX, p.y - this.hereY) < 5 && p.y > 2) { this.sink = 90; this.way = []; if (this.state === 'side' && ++this.loiter > 1) { this.state = 'home'; this.loiter = 0; } } else this.loiter = 0; this.hereX = p.x; this.hereY = p.y; }
+    if (this.sink > 0) { this.sink--; if (p.y > 1400) { i.up = false; i.down = true; } }
     if (g.fight) this.fishing(i);
+    if (p.quarters !== true && g.world.inRoom(p.x, p.y - 0.5) === 'quarters' && g.repairQuarters()) this.note('repaired Deck 9');
     if (g.near === 'murmur') for (const k of Object.keys(p.cargo)) if (g.teach(+k)) this.note(`Murmur learned word ${p.words.length}`);
     // shake spiders off, shoot what is close
     if (g.wrap) { this.shake++; i.left = this.shake % 16 < 8; i.right = !i.left; i.down = i.up = false; }
@@ -141,7 +146,7 @@ export class Bot {
     const g = this.g, p = g.p;
     const back = g.home, extra = (Math.abs(p.x - this.shaft) / 6) / g.maxOxygen;
     const air = g.has('oxygen') ? p.oxygen / g.maxOxygen : 1;
-    return air < back.oxygen + extra + 0.08 || p.power / g.maxPower < back.power + 0.1 || (g.has('hull') && p.hull <= 1) || (g.usedSlots >= g.maxSlots && this.target < 1300) || (g.usedSlots >= g.maxSlots && p.y > 1450 && !p.said.includes('rich'));
+    return air < back.oxygen + extra + 0.08 || p.power / g.maxPower < back.power + 0.1 || (g.has('hull') && p.hull <= 1) || (g.usedSlots >= g.maxSlots && this.target < 1300) || (g.usedSlots >= g.maxSlots && p.y > 1450 && this.target < BOTTOM - 1) || g.p.rad > 1.5;
   }
 
   private shop() {
@@ -150,6 +155,7 @@ export class Bot {
     g.unload();
     if (g.buildRebreather()) this.note('built the Rebreather');
     if (p.said.includes('crush') && g.buildRibs()) this.note('built the Ribbed hull');
+    if (p.said.includes('deck') && g.buildLining()) this.note('built the Lead lining');
     if (p.rebreather && !p.camp && p.parts.drill >= 2 && g.need(CAMP_REPAIR)) {
       // drive the repair parts down to Camp Tallow
       g.sellAll();
@@ -171,10 +177,17 @@ export class Bot {
     else if (!p.camp) this.target = 560;
     else this.target = Math.min(WALL - 1, p.record + 160);
     this.shaft = SHIP_X - 14 - (Math.floor(p.trips / 3) % 6) * 5;
-    if (p.words.length >= 5) {
+    if (p.quarters || (p.lining && p.parts.drill >= 4 && p.words.length >= 5)) {
+      const r = g.world.rooms.quarters, there = p.quarters;
+      for (const [n, k] of QUARTERS) if (!there) g.loadUp(ID[n], k);
+      g.lift(there ? 'quarters' : 'murmur');
+      const from = there ? r : g.world.rooms.murmur;
+      this.shaft = Math.round(from.x + from.w / 2) + (p.trips % 2 ? 13 : -13) + (Math.floor(p.trips / 2) % 3) * 4;
+      this.target = BOTTOM - 1;
+    } else if (p.words.length >= 5) {
       g.lift('murmur');
       this.shaft = Math.round(g.world.rooms.murmur.x + 7) + (p.trips % 2 ? 13 : -13);
-      this.target = WALL - 1;
+      this.target = p.said.includes('deck') ? 1900 + ((p.trips * 70) % 280) : WALL - 1;
     } else if (p.camp) {
       if (p.ribs && p.parts.drill >= 3) for (const k of Object.keys(p.store)) if (!p.words.includes(+k)) g.loadUp(+k, 1); // things for Murmur to name
       g.lift('camp');

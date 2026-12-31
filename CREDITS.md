@@ -10,16 +10,19 @@ Every art pack below is marked CC0 on its OpenGameArt page (checked on 30 Decemb
 | [Mountain at Dusk](https://opengameart.org/content/mountain-at-dusk-background) | ansimuz | Sky and mountains |
 | [GothicVania Town](https://opengameart.org/content/gothicvania-town) | ansimuz | Ambrose, the Miner, the Explorer, the Weaver, lamps, crates |
 | [GothicVania Swamp](https://opengameart.org/content/gotthicvania-swamp) | ansimuz | Spiders and Bertha |
+| [GothicVania Church](https://opengameart.org/content/gothicvania-church-pack) | ansimuz | Castle windows, sorcerers, fireballs |
 | [Magic Cliffs](https://opengameart.org/content/magic-cliffs-environment) | ansimuz | The tree in the garden |
 | [Cave Tileset](https://opengameart.org/content/cave-tileset-4) | GrafxKid | The old mine in the Frost Field |
 | [Platshrooms](https://opengameart.org/content/platshrooms) | surt | Every mushroom, including Murmur and Old Truffle |
+| [Pixel Train Scene](https://opengameart.org/content/pixel-train-scene) | mrti14 | The Night Train |
+| [Wasp](https://opengameart.org/content/wasp-0) | Spring Spring | The bees |
 | [Gnomes](https://opengameart.org/content/gnomes) | AntumDeluge | The gnomes |
 | [Mages rework](https://opengameart.org/content/mages-rework) | AntumDeluge | Hedge mages |
-| [Witch](https://opengameart.org/content/witch-0) | PixelABCD | The Witch |
+| [Witch](https://opengameart.org/content/witch-0) | PixelABCD | The Witch, Tansy |
 | [496 RPG icons](https://opengameart.org/content/496-pixel-art-icons-for-medievalfantasy-rpg) | 7Soul1 | Most ores, the weapons, most machine parts |
 | [CC0 Mineral Icons](https://opengameart.org/content/cc0-mineral-icons) | collected by AntumDeluge | Lithium and spring steel |
 | [Minery icons](https://opengameart.org/content/minery-icons) | thekingphoenix | The miner's helmet, the drill, lamp and cargo pictures |
-| [Cyberpunk Portraits](https://opengameart.org/content/cyberpunk-portraits) | Hyptosis | Dr. Okonjo |
+| [Cyberpunk Portraits](https://opengameart.org/content/cyberpunk-portraits) | Hyptosis | Dr. Okonjo, Warden Kest |
 
 The cabin, the drill, the spider legs, the webs and the flowers were drawn in code for this game, and the packs were recoloured.
 

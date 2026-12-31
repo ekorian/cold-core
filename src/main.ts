@@ -22,7 +22,7 @@ async function boot() {
   const sound = new Sound(), keys = new Controls(canvas), ui = new UI(keys, sound), view = new Renderer(canvas);
   try { sound.muted = localStorage.getItem('cold-core-mute') === '1'; } catch { /* storage is off */ }
 
-  let game: Game, playing = false, sinceSave = 0, warned = false, pendingDock = false;
+  let game: Game, playing = false, sinceSave = 0, warned = false, pendingDock = false, truth = false;
   const load = (): Game | null => { const s = store.get(); if (!s) return null; try { return Game.load(s); } catch (e) { console.warn('The saved game could not be read', e); return null; } };
   const save = () => { if (!playing) return; sinceSave = 0; if (!store.set(game.save()) && !warned) { warned = true; ui.say(null, 'This browser does not let the game save. Progress is lost when you close the page.'); } };
 
@@ -45,7 +45,7 @@ async function boot() {
 
   const use = () => {
     const n = game.near;
-    if (n === 'ship') { if (game.ground) ui.ship('sell'); } else if (n === 'garden') ui.ambrose(); else if (n === 'bertha') ui.bertha(); else if (n === 'camp') ui.camp(); else if (n === 'murmur') ui.murmur(); else if (n === 'truffle') ui.truffle(); else if (n === 'locker') game.openLocker();
+    if (n === 'ship') { if (game.ground) ui.ship('sell'); } else if (n === 'garden') ui.ambrose(); else if (n === 'bertha') ui.bertha(); else if (n === 'camp') ui.camp(); else if (n === 'murmur') ui.murmur(); else if (n === 'truffle') ui.truffle(); else if (n === 'door') { if (!game.openDoor()) ui.say(null, 'Sealed. You need an access key on board. They are stuck in the walls of Hull Nine.'); } else if (n && n in ui.ark) ui.ark[n as keyof typeof ui.ark](); else if (n === 'locker') game.openLocker();
   };
   keys.onAction = (a) => {
     if (ui.open) { ui.back(); return; }
@@ -62,10 +62,10 @@ async function boot() {
     if (e.e === 'radio') ui.radio(e.key);
     else if (e.e === 'gauge') ui.gauge(e.g);
     else if (e.e === 'note') ui.say(null, e.text);
-    else if (e.e === 'unlock') { ui.say(null, UNLOCK[e.id]); save(); } else if (e.e === 'boss') { ui.boss(e.kind, e.what); save(); } else if (e.e === 'dead') { view.snap(game); ui.printed(e.why); save(); } else if (e.e === 'end') { ui.theEnd(); save(); } else if (e.e === 'dock') pendingDock = true;
+    else if (e.e === 'unlock') { ui.say(null, UNLOCK[e.id]); save(); } else if (e.e === 'boss') { ui.boss(e.kind, e.what); save(); } else if (e.e === 'dead') { view.snap(game); ui.printed(e.why); save(); } else if (e.e === 'end') { ui.theEnd(e.at); save(); } else if (e.e === 'log') ui.log(e.n); else if (e.e === 'truth') truth = true; else if (e.e === 'dock') pendingDock = true;
   };
 
-  const LABEL = { ship: 'Open the ship', garden: 'Talk to Old Ambrose', bertha: 'Talk to Bertha', camp: 'Camp Tallow', murmur: 'Talk to Murmur', truffle: 'Talk to Old Truffle', locker: 'Open the locker' };
+  const LABEL = { ship: 'Open the ship', garden: 'Talk to Old Ambrose', bertha: 'Talk to Bertha', camp: 'Camp Tallow', murmur: 'Talk to Murmur', truffle: 'Talk to Old Truffle', other: 'Look inside', tansy: 'Talk to Tansy', quarters: 'Deck 9 Quarters', kest: 'Talk to Warden Kest', graves: 'Look around', hive: 'Talk to Accountant Two', door: 'Open the sealed door', train: 'Board the Night Train', locker: 'Open the locker' };
   let last = performance.now(), left = 0;
   const loop = (now: number) => {
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -88,6 +88,7 @@ async function boot() {
       if (left > 0.1) left = 0;
       if ((sinceSave += dt) > 8) save();
       if (pendingDock) { pendingDock = false; save(); }
+      if (truth && !ui.open && game.docked) { truth = false; ui.truth(); }
     } else if (!playing) { game.p.x = saved ? game.p.x : SHIP_X - 7; if (!saved) game.step(idle()); game.events = []; }
     const goal = playing ? game.goal() : null, near = run && game.ground ? game.near : null;
     view.draw(game, dt, near ? `${keys.pad ? 'X' : keys.key('KeyE')}: ${LABEL[near]}` : null, goal && goal.x !== undefined && game.has('depth') ? { x: goal.x, y: goal.y! } : null);

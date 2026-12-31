@@ -1,13 +1,13 @@
-import { FOES, H, ITEMS, MOODS, POD, SHIP_X, W, WALL, ZONES } from './data.ts';
+import { FOES, H, ITEMS, MOODS, POD, SHIP_X, TRACK, W, WALL, ZONES } from './data.ts';
 import { hash } from './rng.ts';
 import { BOSSES, type Ev, type Game } from './sim.ts';
-import { AIR, BRINE, DEAD, FLESH, GROWTH, HEDGE, isOre, isSolid, ORE, PLATE, PRESS, SOIL } from './world.ts';
+import { AIR, BRINE, DEAD, DOOR, FLESH, GROWTH, HEDGE, HOT, HULL, isOre, isSolid, ORE, PAINT, PLATE, PRESS, SOIL, WAX } from './world.ts';
 import { IMG, machine, META, MH, MW, prop, sprite, stand, type Prop } from './art.ts';
 
 const T = 32, CH = 8, CP = CH * T;
 const THEME = META.themes;
-const AMBIENT = [0.42, 0.38, 0.26, 0.5];
-const DUST = ['#a9bccd', '#6cb4e4', '#4f9c84', '#b06ae0'];
+const AMBIENT = [0.42, 0.38, 0.26, 0.5, 0.46];
+const DUST = ['#a9bccd', '#6cb4e4', '#4f9c84', '#b06ae0', '#a8b8e8'];
 const FONT = '"Jersey 10", monospace';
 
 interface Bit { x: number; y: number; vx: number; vy: number; t: number; c: string; s: number }
@@ -22,6 +22,7 @@ export class Renderer {
   private shade!: ImageData;
   private chunks = new Map<number, HTMLCanvasElement>();
   private patterns: CanvasPattern[] = [];
+  private hive!: CanvasPattern;
   private bits: Bit[] = [];
   private pops: Pop[] = [];
   private arcs: { pts: { x: number; y: number }[]; t: number }[] = [];
@@ -43,6 +44,7 @@ export class Renderer {
     this.g = this.buf.getContext('2d', { alpha: false })!;
     this.dg = this.dark.getContext('2d')!;
     for (let z = 0; z < ZONES.length; z++) this.patterns.push(this.g.createPattern(IMG['back' + z], 'repeat')!);
+    this.hive = this.g.createPattern(IMG.hive, 'repeat')!;
     this.resize();
     addEventListener('resize', () => this.resize());
   }
@@ -95,6 +97,7 @@ export class Renderer {
     if (e.e === 'boom') { spray(e.x, e.y, 40, '#ffb84a', 420); this.shake = 0.5; this.chunks.clear(); }
     if (e.e === 'grow') { this.dirty(e.x, e.y); if (e.hedge) spray(e.x + 0.5, e.y + 0.5, 3, '#8ce07a', 120); }
     if (e.e === 'lake') { this.chunks.clear(); this.shake = 0.7; }
+    if (e.e === 'door') this.chunks.clear();
     if (e.e === 'bounce') spray(game.p.x, game.p.y, 12, '#ffd8f0', 200);
     if (e.e === 'splash') for (const f of game.foes) if (f.kind === 'oldfish') spray(f.x, f.y - 1, 26, '#a8f0e0', 340);
     if (e.e === 'thud') this.shake = 0.25;
@@ -107,6 +110,9 @@ export class Renderer {
   private theme(x: number, y: number, t: number, game: Game): number {
     if (t === DEAD) return THEME.indexOf('amber');
     if (t === PRESS) return THEME.indexOf('hard');
+    if (t === WAX) return THEME.indexOf('honey');
+    if (t === HOT || (y >= WALL && isOre(t) && (ITEMS[t - ORE].name === 'Radium salt' || ITEMS[t - ORE].name === 'Pitchblende'))) return THEME.indexOf('hot');
+    if (y > WALL && isOre(t) && game.world.inHive(x, y)) return THEME.indexOf('honey');
     if (t === HEDGE) return THEME.indexOf('hedge');
     if (t === SOIL) return THEME.indexOf('grass');
     if (t === FLESH || (y > 1500 && (t === GROWTH || isOre(t)) && game.world.inCap(x, y))) return THEME.indexOf('flesh');
@@ -129,7 +135,12 @@ export class Renderer {
       for (let cy = y0 * 2 - 2; cy < (y0 + CH) * 2 + 2; cy++) {
         for (let cx = x0 * 2 - 2; cx < (x0 + CH) * 2 + 2; cx++) {
           if (cy < 0 || !solid(cx, cy)) continue;
-          const t = kind(cx, cy), px = cx * 16, py = cy * 16;
+          let t = kind(cx, cy);
+          const px = cx * 16, py = cy * 16;
+          if ((cy >> 1) >= WALL + 3 && isOre(t) && THEME[this.theme(cx >> 1, cy >> 1, t, game)] === 'snow') t = HULL;
+          if (t === HULL) { this.steel(g, cx, cy, px, py, pass, solid, kind); continue; }
+          if (t === DOOR) { if (!pass) { g.fillStyle = '#1a2a54'; g.fillRect(px, py, 16, 16); g.fillStyle = '#4a66a8'; g.fillRect(px + (cx & 1 ? 0 : 3), py, 13, 16); g.fillStyle = '#ffd84a'; if (!(cy & 1)) g.fillRect(px + 6, py + 6, 4, 4); g.fillStyle = '#26315e'; g.fillRect(px, py + 15, 16, 1); } continue; }
+          if (t === PAINT) t = PLATE;
           if (t === PLATE) {
             if (!pass && !(cx & 1) && !(cy & 1)) prop(g, isSolid(w.get(cx >> 1, (cy >> 1) - 1)) ? 'plate' : 'platetop', px, py);
             continue;
@@ -154,14 +165,35 @@ export class Renderer {
       for (let x = x0 - 1; x <= x0 + CH; x++) { const t = w.get(x, y); if (isOre(t)) g.drawImage(IMG.items, (t - ORE) * 40, 0, 40, 40, x * T - 4, y * T - 4, 40, 40); }
     }
     // the painted wall at the bottom
-    if (y0 + CH > WALL && y0 <= WALL + 3) {
+    if (y0 + CH > WALL && y0 < WALL + 3) {
+      for (let x = x0; x < x0 + CH; x++) for (let y = WALL; y < WALL + 3; y++) {
+        if (w.get(x, y) !== PAINT) continue;
+        g.save(); g.beginPath(); g.rect(x * T, y * T, T, T); g.clip();
       g.fillStyle = 'rgba(240,246,252,.82)'; g.fillRect(x0 * T, WALL * T + 5, CP, 76);
       g.fillStyle = '#d8432e'; g.fillRect(x0 * T, WALL * T + 12, CP, 7);
       g.fillStyle = '#b4c2d4'; for (let i = 0; i < 9; i++) g.fillRect((x0 + hash(kx, i) * CH) * T, WALL * T + 24 + hash(i, kx) * 50, 9, 2);
       if (kx % 2 === 0) { g.fillStyle = '#1c2f52'; g.font = '40px "Jersey 10"'; g.fillText('DECK 5', x0 * T + 60, WALL * T + 62); }
+        g.restore();
+      }
     }
     this.chunks.set(key, c);
     return c;
+  }
+
+  /** Hull steel: big riveted panels, with a bright edge where there is a corridor. */
+  private steel(g: CanvasRenderingContext2D, cx: number, cy: number, px: number, py: number, pass: number, solid: (x: number, y: number) => boolean, kind: (x: number, y: number) => number) {
+    if (!pass) {
+      const [sx, sy] = META.props.panel;
+      g.drawImage(IMG.props, sx + (((cx % 6) + 6) % 6) * 16, sy + (cy % 4) * 16, 16, 16, px, py, 16, 16);
+      g.fillStyle = 'rgba(12,18,48,.5)';
+      g.fillRect(px, py, 16, 16);
+      return;
+    }
+    const open = (x: number, y: number) => !solid(x, y) || kind(x, y) === DOOR;
+    if (open(cx, cy - 1)) { g.fillStyle = '#a8b8e8'; g.fillRect(px, py, 16, 3); g.fillStyle = '#6474b0'; g.fillRect(px, py + 3, 16, 3); g.fillStyle = '#141830'; g.fillRect(px, py + 6, 16, 1); }
+    if (open(cx, cy + 1)) { g.fillStyle = '#4a5a94'; g.fillRect(px, py + 12, 16, 4); g.fillStyle = '#141830'; g.fillRect(px, py + 11, 16, 1); }
+    if (open(cx - 1, cy)) { g.fillStyle = '#6474b0'; g.fillRect(px, py, 3, 16); }
+    if (open(cx + 1, cy)) { g.fillStyle = '#6474b0'; g.fillRect(px + 13, py, 3, 16); }
   }
 
   // ---- one picture
@@ -169,6 +201,7 @@ export class Renderer {
     const { g } = this, p = game.p, w = game.world;
     this.tick += dt * 60;
     const lookX = p.x * T + game.face * 26 * (this.vw > 500 ? 1 : 0.4), lookY = p.y * T - (p.y < 6 ? 74 : 34) + Math.max(-40, Math.min(60, game.vy * 4));
+    if (Math.abs(lookY - this.camY) > 24 * T) this.snap(game); // a lift, a train, or a new copy
     const ease = 1 - Math.exp(-dt * 7);
     this.camX += (lookX - this.camX) * ease;
     this.camY += (lookY - this.camY) * ease;
@@ -184,7 +217,7 @@ export class Renderer {
     if (O + this.vh > 0) {
       for (let z = 0; z < ZONES.length; z++) this.patterns[z].setTransform(new DOMMatrix().translate(-Math.round(L * 0.6), -Math.round(O * 0.6)));
       for (let x = Math.max(0, X0); x <= Math.min(W - 1, X1); x++) {
-        const cut = [0, w.edges[1][x], w.edges[2][x], w.edges[3][x], H];
+        const cut = [0, w.edges[1][x], w.edges[2][x], w.edges[3][x], WALL, H];
         for (let z = 0; z < ZONES.length; z++) {
           const a = Math.max(cut[z], Y0), b = Math.min(cut[z + 1], Y1 + 1);
           if (b <= a) continue;
@@ -193,6 +226,7 @@ export class Renderer {
         }
       }
     }
+    if (Y1 > WALL && game.world.honey) this.hiveWalls(game, L, O, X0, X1, Y0, Y1);
     g.translate(-L, -O);
     this.roomsBehind(game, X0, X1, Y0, Y1);
     for (let ky = Math.floor(Math.max(0, Y0) / CH); ky <= Math.floor(Y1 / CH); ky++) {
@@ -274,6 +308,16 @@ export class Renderer {
     return r.x < X1 + 3 && r.x + r.w > X0 - 3 && r.y < Y1 + 3 && r.y + r.h > Y0 - 3;
   }
 
+  private hiveWalls(game: Game, L: number, O: number, X0: number, X1: number, Y0: number, Y1: number) {
+    const { g } = this, w = game.world, c = w.honey;
+    if (X1 < c.x - c.rx - 1 || X0 > c.x + c.rx + 1 || Y1 < c.y - c.ry - 1 || Y0 > c.y + c.ry + 1) return;
+    this.hive.setTransform(new DOMMatrix().translate(-Math.round(L * 0.6), -Math.round(O * 0.6)));
+    for (const fill of ['#260f03', this.hive]) {
+      g.fillStyle = fill;
+      for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) if (!w.solid(x, y) && w.inHive(x, y)) g.fillRect(x * T - L, y * T - O, T, T);
+    }
+  }
+
   private roomsBehind(game: Game, X0: number, X1: number, Y0: number, Y1: number) {
     const { g } = this, R = game.world.rooms;
     if (this.visible(R.garden, X0, X1, Y0, Y1)) g.drawImage(IMG.garden, R.garden.x * T, R.garden.y * T);
@@ -344,6 +388,7 @@ export class Renderer {
       g.fillStyle = '#4a2c1c'; g.fillRect(x + 352, f - 20, 28, 20); g.fillStyle = '#b07a44'; g.fillRect(x + 354, f - 18, 24, 16); g.fillStyle = '#1c100c'; g.fillRect(x + 357, f - 15, 10, 10); g.fillStyle = tick % 60 < 30 ? '#ffd84a' : '#8a5a10'; g.fillRect(x + 371, f - 14, 4, 3); g.fillStyle = '#9aa2b4'; g.fillRect(x + 375, f - 34, 1, 14);
       p.words.slice(0, n).forEach((id, i) => g.drawImage(IMG.items, id * 40 + 4, 40, 32, 32, x + 96 + (i % 5) * 26, f - 24 - Math.floor(i / 5) * 24, 22, 22)); // its collection
     }
+    if (Y1 > WALL) this.ark(game, X0, X1, Y0, Y1);
     if (this.visible(R.camp, X0, X1, Y0, Y1)) {
       const r = R.camp, x = r.x * T, f = (r.y + r.h) * T;
       stand(g, 'crates', x + 48, f + 1); stand(g, 'barrel', x + 100, f + 1); stand(g, 'lamp', x + 344, f + 1);
@@ -357,6 +402,95 @@ export class Renderer {
     }
   }
 
+  private parked?: HTMLCanvasElement;
+  /** The forty-one diggers of the Graveyard, drawn once because there are so many. */
+  private park(): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = 1440; c.height = MH + 22;
+    const g = c.getContext('2d')!;
+    for (let row = 0; row < 2; row++) for (let i = 0; i < 14; i++) {
+      const n = row ? 41 - i : 27 - i;
+      g.save(); g.translate(20 + i * 98 + (row ? 0 : 44), row ? 22 : 2);
+      g.filter = `brightness(${row ? 0.8 : 0.45}) saturate(${0.25 + n / 80})`;
+      machine(g, { m: 'digger', v: n % 3, d: 'miner' }, 0, null, true);
+      g.filter = 'none';
+      if (row) { g.fillStyle = '#e8eef8'; g.font = '13px "Jersey 10"'; g.fillText(String(n), 65, 68); }
+      g.restore();
+    }
+    return c;
+  }
+
+  /** Everything that stands around in Hull Nine. */
+  private ark(game: Game, X0: number, X1: number, Y0: number, Y1: number) {
+    const { g, tick } = this, w = game.world, R = w.rooms, p = game.p, see = (id: keyof typeof R) => this.visible(R[id], X0, X1, Y0, Y1), left = (x: number) => p.x * T < x;
+    for (const l of w.lifts) {
+      if (l.x < X0 - 2 || l.x > X1 + 2 || l.y1 < Y0 || l.y0 > Y1) continue;
+      g.fillStyle = 'rgba(127,212,244,.13)';
+      g.fillRect((l.x - 1) * T, l.y0 * T, 3 * T, (l.y1 - l.y0) * T);
+      g.fillStyle = '#4a5a94';
+      g.fillRect((l.x - 1) * T + 3, l.y0 * T, 3, (l.y1 - l.y0) * T); g.fillRect((l.x + 2) * T - 6, l.y0 * T, 3, (l.y1 - l.y0) * T);
+      for (let y = Math.max(l.y0, Y0); y < Math.min(l.y1, Y1 + 1); y++) for (let k = 0; k < 2; k++) { const u = (tick * 0.7 + hash(l.x, y, k) * 32) % 32; g.fillStyle = k ? '#c8a0f4' : '#8df0e0'; g.fillRect((l.x - 0.7 + hash(y, k, l.x) * 2.3) * T, (y + 1) * T - u, 2, 4); }
+    }
+    if (see('other')) {
+      const r = R.other, f = (r.y + r.h) * T, x = r.x * T;
+      g.save(); g.translate(x + 150, f - MH); g.filter = 'brightness(.85) saturate(.8)'; machine(g, { m: 'digger', v: 0, d: 'miner' }, 0, { x: 84, y: MH - 27, down: false, turn: 0 }, true); g.filter = 'none';
+      g.fillStyle = '#fff3a8'; g.font = '13px "Jersey 10"'; g.fillText('39', 66, 68); g.restore();
+      stand(g, 'server', x + 60, f + 1); stand(g, 'lamp', x + 330, f + 1);
+    }
+    if (see('tansy')) {
+      const r = R.tansy, f = (r.y + r.h) * T, x = r.x * T;
+      stand(g, 'rail', x + 80, f + 1); stand(g, 'server', x + 390, f + 1); stand(g, 'shroom2', x + 30, f + 1);
+      sprite(g, 'tansy', tick / 14, x + 270, f + 1 + (this.calm ? 0 : Math.round(Math.sin(tick / 24) * 2)), left(x + 270));
+      for (let i = 0; i < 5; i++) { g.fillStyle = ['#ffe98a', '#a8ccff', '#ffffff'][i % 3]; g.fillRect(x + 270 + Math.sin(tick / 30 + i * 1.3) * 26 | 0, f - 24 + Math.cos(tick / 22 + i * 2) * 18 | 0, 2, 2); }
+    }
+    if (see('quarters')) {
+      const r = R.quarters, f = (r.y + r.h) * T, x = r.x * T, on = p.quarters;
+      g.fillStyle = on ? '#7a4a2c' : '#26315e'; g.fillRect(x + 30, f - 26, 84, 12); g.fillRect(x + 30, f - 40, 6, 40); g.fillRect(x + 108, f - 26, 6, 26); g.fillStyle = on ? '#d8432e' : '#3a4678'; g.fillRect(x + 40, f - 34, 66, 9); g.fillStyle = '#e8eef8'; g.fillRect(x + 38, f - 37, 16, 7);
+      stand(g, 'server', x + 170, f + 1); stand(g, 'pod', x + 330, f + 1); stand(g, 'lamp', x + 246, f + 1);
+      if (on) { g.fillStyle = '#ffe98a'; g.fillRect(x + 150, f - 52, 4, 3); g.fillRect(x + 160, f - 52, 4, 3); }
+    }
+    if (see('kest')) {
+      const r = R.kest, f = (r.y + r.h) * T, x = r.x * T;
+      stand(g, 'elevator', x + 440, f + 1); stand(g, 'barrel', x + 60, f + 1); stand(g, 'lamp', x + 130, f + 1);
+      g.fillStyle = '#4a2c1c'; g.fillRect(x + 236, f - 20, 54, 5); g.fillRect(x + 242, f - 15, 4, 15); g.fillRect(x + 280, f - 15, 4, 15); g.fillStyle = '#e8eef8'; g.fillRect(x + 252, f - 23, 20, 3);
+      sprite(g, 'kest', tick / 24, x + 350, f + 1, left(x + 350));
+    }
+    if (see('graves')) {
+      const r = R.graves, f = (r.y + r.h) * T, x = r.x * T;
+      this.parked ??= this.park();
+      g.drawImage(this.parked, x, f - this.parked.height);
+      stand(g, 'lamp', x + 700, f + 1);
+    }
+    if (see('hive')) {
+      const r = R.hive, f = (r.y + r.h) * T, x = r.x * T, dy = this.calm ? 0 : Math.round(Math.sin(tick / 12) * 3);
+      g.fillStyle = '#7a3a0a'; g.fillRect(x + 340, f - 30, 90, 30); g.fillStyle = '#f0ac2e'; g.fillRect(x + 336, f - 34, 98, 6); g.fillStyle = '#fff0a6'; g.fillRect(x + 352, f - 44, 14, 10); g.fillRect(x + 370, f - 41, 14, 7);
+      sprite(g, 'bee', tick / 3, x + 400, f - 44 + dy, left(x + 400));
+      for (let i = 0; i < p.returned; i++) sprite(g, 'bee', tick / 3 + i, x + 60 + i * 38, f - 60 + Math.sin(tick / 14 + i) * 9, i % 2 > 0);
+      for (const dx of [40, 190, 300, 500]) { const h = 26 + hash(dx, 2) * 50; g.fillStyle = '#f0ac2e'; g.fillRect(x + dx, r.y * T, 5, h); g.fillStyle = '#fff0a6'; g.fillRect(x + dx, r.y * T, 2, h); g.fillStyle = '#ffd257'; g.fillRect(x + dx - 1, r.y * T + h, 7, 6); }
+    }
+    if (Y1 >= TRACK - 6 && Y0 <= TRACK) this.train(game, X0, X1);
+    for (const k of w.cabins.keys()) { // a light over every sealed door
+      const r = w.cabins[k];
+      if (p.cabins.includes(k) || !this.visible(r, X0, X1, Y0, Y1)) continue;
+      const door = w.get(r.x - 1, r.y + 1) === DOOR ? r.x - 1 : r.x + r.w;
+      g.fillStyle = tick % 80 < 40 ? '#ffd84a' : '#8a6a1a';
+      g.fillRect(door * T + 12, r.y * T + 12, 8, 6);
+    }
+  }
+
+  private train(game: Game, X0: number, X1: number) {
+    const { g } = this, f = TRACK * T, c = game.trainClock, x0 = Math.max(0, X0), x1 = Math.min(W, X1 + 1);
+    g.fillStyle = '#2a2016'; for (let x = x0 * 2; x < x1 * 2; x++) g.fillRect(x * 16 + 2, f - 5, 10, 5);
+    g.fillStyle = '#8a96ac'; g.fillRect(x0 * T, f - 8, (x1 - x0) * T, 3);
+    g.fillStyle = '#ffe98a'; for (let x = Math.ceil(x0 / 9) * 9; x < x1; x += 9) { g.fillRect(x * T, f - 184, 14, 4); }
+    // arrives in 3 seconds, waits 9, leaves
+    const far = c < 3 ? -((3 - c) ** 2) * 180 : c > 12 ? ((c - 12) ** 2) * 180 : 0;
+    if (c > 18 || Math.abs(far) > 2600) return;
+    const x = Math.round(game.trainAt * T + far), w = IMG.train.width;
+    for (const d of [-w * 1.5, -w * 0.5, w * 0.5]) g.drawImage(IMG.train, Math.round(x + d), f - 96);
+    if (c > 3 && c < 12) sprite(g, 'conductor', this.tick / 20, x + 70, f - 6, game.p.x * T < x + 70);
+  }
+
   private plants(game: Game, X0: number, X1: number, Y0: number, Y1: number) {
     const { g } = this, w = game.world;
     for (let y = Math.max(1, Y0 - 1); y <= Math.min(H - 2, Y1 + 8); y++) {
@@ -364,6 +498,10 @@ export class Renderer {
         const d = w.deco[y * W + x];
         if (!d || w.solid(x, y)) continue;
         const z = w.zone(x, y), px = x * T, py = y * T;
+        if (d >= 10) {
+          if (w.solid(x, y + 1) && y <= Y1 + 3) this.furniture(d, w.biome[4], x, y);
+          continue;
+        }
         if (d >= 6) {
           if (!w.solid(x, y + 1)) continue;
           const c = Math.floor(hash(x, y, 21) * 4), sway = this.calm ? 0 : Math.round(Math.sin(this.tick / 50 + x) * 1);
@@ -386,6 +524,20 @@ export class Renderer {
           g.restore();
         }
       }
+    }
+  }
+
+  private furniture(d: number, biome: number, x: number, y: number) {
+    const { g } = this, cx = x * T + 16, f = y * T + T;
+    if (d === 11) stand(g, 'lamp', cx, f + 1);
+    else if (d === 13) stand(g, 'pod', cx, f + 1);
+    else if (d === 12) stand(g, biome === 1 ? 'barrel' : 'server', cx, f + 1);
+    else if (biome === 0) stand(g, 'rail', cx, f + 1);
+    else if (biome === 1) { // a cauldron
+      g.fillStyle = '#1c2036'; g.fillRect(cx - 14, f - 18, 28, 15); g.fillRect(cx - 17, f - 21, 34, 4); g.fillRect(cx - 11, f - 3, 4, 3); g.fillRect(cx + 7, f - 3, 4, 3); g.fillStyle = '#8fdc8a'; g.fillRect(cx - 13, f - 21, 26, 2);
+      for (let i = 0; i < 3; i++) { const u = (this.tick * 0.5 + i * 17 + x * 5) % 40; g.fillStyle = `rgba(200,255,200,${1 - u / 40})`; g.fillRect(cx - 9 + i * 8, f - 24 - u, 3, 3); }
+    } else { // a telescope
+      g.fillStyle = '#6474b0'; g.fillRect(cx - 1, f - 26, 3, 26); g.fillRect(cx - 9, f - 3, 19, 3); g.save(); g.translate(cx, f - 28); g.rotate(-0.6); g.fillStyle = '#b98a4a'; g.fillRect(-16, -4, 30, 8); g.fillStyle = '#ffe98a'; g.fillRect(14, -5, 4, 10); g.restore();
     }
   }
 
@@ -422,7 +574,8 @@ export class Renderer {
         g.strokeStyle = 'rgba(226,240,255,.5)';
         g.beginPath(); g.moveTo(x, y - 20); g.lineTo(x, y - 90); g.stroke();
         sprite(g, 'spider', tick / 4, x, y, f.flip);
-      } else sprite(g, f.kind, moving ? tick / 7 : f.kind === 'bertha' ? tick / 60 : 0, x, y + 1, f.kind === 'bertha' && f.calm ? f.x > p.x : f.flip);
+      } else if (f.kind === 'sorcerer') sprite(g, 'sorcerer', f.mode === 'cast' ? 2 + (1 - Math.max(0, f.t)) * 5 : f.t > 1.55 && f.mode === 'walk' ? 7 + (1.9 - f.t) * 5 : Math.floor(tick / 22) % 2, x, y + 2, f.flip);
+      else if (f.kind === 'bee') { sprite(g, 'bee', f.mode === 'lost' ? tick / 9 : tick / 3, x, y, f.flip); if (f.mode === 'lost') { g.fillStyle = '#ffd84a'; g.fillRect((x | 0) + 1, (y - 30) | 0, 3, 7); g.fillRect((x | 0) + 1, (y - 21) | 0, 3, 3); } } else sprite(g, f.kind, moving ? tick / 7 : f.kind === 'bertha' ? tick / 60 : 0, x, y + 1, f.kind === 'bertha' && f.calm ? f.x > p.x : f.flip);
       g.filter = 'none';
       if (!f.calm && !BOSSES.includes(f.kind) && f.hp < FOES[f.kind].hp) {
         g.fillStyle = '#0a101c'; g.fillRect((x | 0) - 13, (y - FOES[f.kind].h * T - 9) | 0, 26, 4);
@@ -435,7 +588,7 @@ export class Renderer {
     }
     for (const b of game.bolts) {
       const x = (b.x * T) | 0, y = (b.y * T) | 0;
-      if (b.kind === 'spark') { g.fillStyle = tick % 6 < 3 ? '#8ce07a' : '#ffe98a'; g.fillRect(x - 4, y - 4, 8, 8); g.fillStyle = '#ffffff'; g.fillRect(x - 2, y - 2, 4, 4); } else { g.fillStyle = '#e8a0c0'; g.fillRect(x - 5, y - 5, 10, 10); g.fillStyle = '#ffe6f2'; g.fillRect(x - 3, y - 4, 4, 4); }
+      if (b.kind === 'fire') { g.drawImage(IMG.sprites, (Math.floor(tick / 5) % 3) * 26, META.sprites.fire[0], 26, 26, x - 13, y - 13, 26, 26); if (Math.random() < 0.4) this.bits.push({ x, y, vx: (Math.random() - 0.5) * 50, vy: -40, t: 0.3, c: '#ff8a4a', s: 2 }); } else if (b.kind === 'spark') { g.fillStyle = tick % 6 < 3 ? '#8ce07a' : '#ffe98a'; g.fillRect(x - 4, y - 4, 8, 8); g.fillStyle = '#ffffff'; g.fillRect(x - 2, y - 2, 4, 4); } else { g.fillStyle = '#e8a0c0'; g.fillRect(x - 5, y - 5, 10, 10); g.fillStyle = '#ffe6f2'; g.fillRect(x - 3, y - 4, 4, 4); }
     }
     for (const a of this.arcs) {
       a.t -= dt;
@@ -503,13 +656,18 @@ export class Renderer {
     add(p.x * T, p.y * T - 26, p.lamp ? game.lampReach * T * 1.22 + flick : 74);
     if (p.lamp && p.power > 0) add(p.x * T + game.face * game.lampReach * 13, p.y * T - 26, game.lampReach * T * 0.9);
     for (const s of game.shots) if (s.kind === 'flare') add(s.x * T, s.y * T, 190 + flick * 3);
-    for (const b of game.bolts) add(b.x * T, b.y * T, 44);
+    for (const b of game.bolts) add(b.x * T, b.y * T, b.kind === 'fire' ? 120 : 44);
     if (game.fight && p.lake) add((p.lake.x + 15) * T, (p.lake.y + 5) * T, 520);
     for (const q of game.loose) add(q.x * T, q.y * T, 26);
     const R = game.world.rooms, room = (r: { x: number; y: number; w: number; h: number }, k: number) => { if (Math.abs(r.x - p.x) < 40 && Math.abs(r.y - p.y) < 24) add((r.x + r.w / 2) * T, (r.y + r.h / 2) * T, r.w * T * k); };
     room(R.garden, 0.95);
     room(R.bertha, 0.62);
     room(R.murmur, 0.8);
+    if (p.y > WALL - 10) {
+      for (const id of ['other', 'tansy', 'kest', 'graves', 'hive'] as const) room(R[id], 0.62);
+      room(R.quarters, p.quarters ? 0.85 : 0.45);
+      if (Math.abs(p.y - TRACK) < 20) { const c = game.trainClock; if (c < 14) add((game.trainAt) * T, (TRACK - 1.5) * T, 420); }
+    }
     room(R.truffle, 0.62);
     if (p.camp) room(R.camp, 0.85);
     for (let y = 0, i = 3; y < h; y++) {
