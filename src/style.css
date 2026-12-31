@@ -169,10 +169,12 @@ button.card:hover:not(:disabled) { background: #22344f; }
 #touch .use { position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--b) + 62px); font-size: 26px; padding: 14px 22px 12px; box-shadow: inset 0 -4px 0 #c8962a, 0 0 0 3px #070c18; }
 .touch #hud { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 .touch #bars { left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); width: 142px; gap: 5px; }
+.touch #bars, .touch .bar { grid-template-columns: minmax(0, 1fr); }
 .touch .bar { gap: 1px; }
 .touch .bar span { font-size: 15px; }
 .touch .bar .t { height: 9px; }
-.touch .pips i { width: 18px; height: 10px; }
+.touch .pips { gap: 3px; }
+.touch .pips i { flex: 1 1 0; min-width: 0; max-width: 18px; height: 10px; }
 .touch #info { right: max(12px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); font-size: 17px; gap: 3px; }
 .touch #info .big { font-size: 30px; }
 .touch #goal { top: max(8px, env(safe-area-inset-top)); bottom: auto; font-size: 17px; max-width: calc(100vw - 340px); padding: 5px 10px; }
@@ -206,6 +208,11 @@ button.card:hover:not(:disabled) { background: #22344f; }
   .touch .tabs button { flex: 1 0 30%; text-align: center; }
   .touch .row { grid-template-columns: 34px 1fr auto; }
   .touch .row .act { grid-column: 1 / -1; }
+  .touch .talk { grid-template-columns: 60px 1fr; gap: 10px 12px; padding: 12px; }
+  .touch .talk .face { width: 60px; height: 60px; background-size: auto 60px; }
+  .touch .talk p { font-size: 16px; line-height: 1.35; margin-top: 3px; min-height: 0; }
+  .touch .talk .opts { gap: 7px; }
+  .touch .talk .btn { font-size: 19px; padding: 10px 12px 9px; }
 }
 @media (orientation: landscape) {
   #touch .pause { top: max(8px, env(safe-area-inset-top)); right: calc(var(--r) + 134px); }

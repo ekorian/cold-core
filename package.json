@@ -1,6 +1,6 @@
 {
   "name": "cold-core",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "license": "MIT",
   "description": "A 2D digging game. It starts as a normal mining job.",
@@ -8,7 +8,7 @@
   "scripts": {
     "start": "bun --bun vite --open",
     "build": "bun --bun tsc && bun --bun vite build",
-    "check": "bun --bun tsc && bun --bun tsc -p test && bun test --parallel=8 --timeout 60000",
+    "check": "bun --bun tsc && bun --bun tsc -p test && bun test --parallel=10 --timeout 60000",
     "art": "python3 tools/build_art.py"
   },
   "engines": {

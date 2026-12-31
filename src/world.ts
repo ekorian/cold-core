@@ -1,7 +1,7 @@
-import { BOTTOM, CAP_ITEMS, FURNACE, H, HIVE_ITEMS, ID, ITEMS, POD, REBREATHER, RIBS, SALT_END, SHIP_X, TRACK, TRACKS, W, WALL, ZONES } from './data.ts';
+import { BOTTOM, CAP_ITEMS, FURNACE, H, HIVE_ITEMS, ID, ITEMS, POD, REBREATHER, RIBS, SALT_END, SHIP_X, STACKS, TRACK, TRACKS, W, WALL, ZONES } from './data.ts';
 import { hash, noise, rng } from './rng.ts';
 
-export const AIR = 0, ROCK = 1, BRINE = 2, PLATE = 3, SOIL = 4, DEAD = 5, PRESS = 6, GROWTH = 7, HEDGE = 8, FLESH = 9, PAINT = 10, HOT = 11, HULL = 12, WAX = 13, DOOR = 14, LAVA = 15, ORE = 16, RED = 200, SLAG = 201, CLOUD = 202;
+export const AIR = 0, ROCK = 1, BRINE = 2, PLATE = 3, SOIL = 4, DEAD = 5, PRESS = 6, GROWTH = 7, HEDGE = 8, FLESH = 9, PAINT = 10, HOT = 11, HULL = 12, WAX = 13, DOOR = 14, LAVA = 15, ORE = 16, RED = 200, CLOUD = 202, GLASS = 203, PANE = 204, FROST = 205;
 export const GATE_THICK = 6;
 
 export const isOre = (t: number) => t >= ORE && t < RED;
@@ -11,7 +11,7 @@ export const isSolid = (t: number) => t !== AIR && t !== BRINE && t !== LAVA;
 
 /** A room, in blocks: x and y are the top left corner of the open space. */
 export interface Room { x: number; y: number; w: number; h: number }
-export type RoomId = 'garden' | 'bertha' | 'camp' | 'locker' | 'murmur' | 'truffle' | 'other' | 'tansy' | 'quarters' | 'kest' | 'graves' | 'hive' | 'copy' | 'reactor' | 'arch';
+export type RoomId = 'garden' | 'bertha' | 'camp' | 'locker' | 'murmur' | 'truffle' | 'other' | 'tansy' | 'quarters' | 'kest' | 'graves' | 'hive' | 'copy' | 'reactor' | 'arch' | 'reading' | 'memory';
 
 export class World {
   readonly seed: number;
@@ -27,6 +27,8 @@ export class World {
   honey!: { x: number; y: number; rx: number; ry: number };
   /** The Frozen Storm, with its bolts of solid lightning. */
   storm!: { x: number; y: number; rx: number; ry: number; bolts: [number, number][][] };
+  /** Old scenes floating in the glass of the Memory Stacks. */
+  memories: [number, number][] = [];
   /** Sealed cabins in Hull Nine, and the shafts where the lifts still run, on spells. */
   cabins: Room[] = [];
   lifts: { x: number; y0: number; y1: number }[] = [];
@@ -41,12 +43,13 @@ export class World {
     }
     this.edges[4] = new Int16Array(W).fill(WALL);
     this.edges[5] = new Int16Array(W).fill(FURNACE);
+    this.edges[6] = new Int16Array(W).fill(STACKS);
     this.generate();
   }
 
   zone(x: number, y: number): number {
     const c = x < 0 ? 0 : x >= W ? W - 1 : x | 0;
-    return y >= FURNACE ? 5 : y >= WALL ? 4 : y >= this.edges[3][c] ? 3 : y >= this.edges[2][c] ? 2 : y >= this.edges[1][c] ? 1 : 0;
+    return y >= STACKS ? 6 : y >= FURNACE ? 5 : y >= WALL ? 4 : y >= this.edges[3][c] ? 3 : y >= this.edges[2][c] ? 2 : y >= this.edges[1][c] ? 1 : 0;
   }
 
   get(x: number, y: number): number {
@@ -114,6 +117,7 @@ export class World {
     this.bloom(rng(seed ^ 0x1b873593));
     this.hull(rng(seed ^ 0x52dce729));
     this.red(rng(seed ^ 0x2545f491));
+    this.stacks(rng(seed ^ 0x3c6ef372));
     for (let x = SHIP_X - 9; x < SHIP_X + 9; x++) t[x] = PLATE;
     for (let y = 8; y < WALL; y++) {
       for (let x = 1; x < W - 1; x++) {
@@ -349,17 +353,17 @@ export class World {
   /** The furnace: halls with lava on the floor, chimneys, one frozen storm, and line B of the Night Train. */
   private red(R: () => number) {
     const { t, deco } = this, off = (a: number, b: number) => Math.round(a + R() * (b - a)), side = R() < 0.5 ? 1 : -1, top = FURNACE + 9;
-    const put = (x: number, y: number, v: number) => { if (x > 1 && x < W - 2 && y > top && y < BOTTOM - 1) t[y * W + x] = v; };
+    const put = (x: number, y: number, v: number) => { if (x > 1 && x < W - 2 && y > top && y < STACKS - 1) t[y * W + x] = v; };
     for (let y = FURNACE; y < H; y++) for (let x = 0; x < W; x++) {
       if (y < FURNACE + 6 && isOre(t[y * W + x])) continue;
-      t[y * W + x] = y < top ? HOT : y < BOTTOM ? RED : y < BOTTOM + 9 ? HOT : PRESS;
+      t[y * W + x] = y < top ? HOT : y < STACKS ? RED : y < STACKS + 9 ? HOT : PRESS;
     }
     for (let k = 0; k < 120; k++) {
-      const cx = off(10, W - 10), cy = off(top + 20, BOTTOM - 14), r = 2 + R() * 2.5;
+      const cx = off(10, W - 10), cy = off(top + 20, STACKS - 14), r = 2 + R() * 2.5;
       for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) if (Math.hypot(x, y) < r) put(cx + x, cy + y, HOT);
     }
     // halls, some with a step down in the middle where the lava collects
-    for (let y = top + 8; y < BOTTOM - 16; y += 14) {
+    for (let y = top + 8; y < STACKS - 16; y += 14) {
       for (let x = 4 + off(0, 14); x < W - 14;) {
         const w = off(16, 38), tall = off(5, 8), pool = R() < (this.biome[5] === 1 ? 0.28 : 0.42), wet = this.biome[5] === 2 && R() < 0.6;
         if (R() < 0.76) for (let cx = x; cx < x + w; cx++) {
@@ -370,17 +374,17 @@ export class World {
       }
     }
     for (let k = 0; k < 46; k++) { // chimneys, with hot air at the bottom
-      const x = off(8, W - 9), y0 = off(top + 8, BOTTOM - 70), y1 = y0 + off(16, 50);
+      const x = off(8, W - 9), y0 = off(top + 8, STACKS - 70), y1 = y0 + off(16, 50);
       for (let y = y0; y < y1; y++) for (let d = -1; d <= 1; d++) if (t[y * W + x + d] !== LAVA && t[y * W + x + d] !== BRINE) put(x + d, y, AIR);
     }
-    this.scatter(R, top, BOTTOM, RED, 5);
-    for (let i = FURNACE * W; i < BOTTOM * W; i++) if (t[i] === HOT && R() < 0.12) t[i] = ORE + ID[R() < 0.7 ? 'Uranium' : 'Radium salt'];
-    for (const y0 of TRACKS.slice(1)) for (let x = 0; x < W; x++) {
+    this.scatter(R, top, STACKS, RED, 5);
+    for (let i = FURNACE * W; i < STACKS * W; i++) if (t[i] === HOT && R() < 0.12) t[i] = ORE + ID[R() < 0.7 ? 'Uranium' : 'Radium salt'];
+    for (const y0 of [TRACKS[1]]) for (let x = 0; x < W; x++) {
       for (let y = y0 - 6; y < y0; y++) t[y * W + x] = AIR;
       for (const y of [y0 - 7, y0, y0 + 1]) t[y * W + x] = RED;
     }
     this.frozenStorm(R, side, off);
-    for (let y = BOTTOM - 34; y < BOTTOM - 31; y++) for (let x = 0; x < W; x++) t[y * W + x] = RED; // the locked layer below the Archsorcerer
+    for (let y = STACKS - 34; y < STACKS - 31; y++) for (let x = 0; x < W; x++) t[y * W + x] = RED; // the locked layer below the Archsorcerer
     const near = (a: number, b: number, s = side) => SHIP_X + s * off(a, b);
     Object.assign(this.rooms, {
       copy: { x: near(12, 34, -side) - 7, y: 3496, w: 14, h: 5 },
@@ -390,7 +394,7 @@ export class World {
     for (const id of ['copy', 'reactor', 'arch'] as const) this.carve(id, this.rooms[id], PLATE, RED);
     for (let x = 14; x < 20; x++) t[(this.rooms.arch.y + 8) * W + this.rooms.arch.x + x] = PLATE; // his balcony
     for (const r of [this.rooms.copy, this.rooms.reactor, this.rooms.arch]) for (let y = r.y - 6; y < r.y + r.h + 5; y++) for (let x = r.x - 5; x < r.x + r.w + 5; x++) if (t[y * W + x] === LAVA || t[y * W + x] === BRINE) t[y * W + x] = RED; // no lava next to people
-    for (let y = top; y < BOTTOM - 1; y++) for (let x = 3; x < W - 3; x++) {
+    for (let y = top; y < STACKS - 1; y++) for (let x = 3; x < W - 3; x++) {
       const i = y * W + x, h = hash(x, y, this.seed + 81);
       if (t[i] !== AIR || t[i + W] !== RED || h > 0.1 || this.inStorm(x, y) || this.inRoom(x, y) || TRACKS.includes(y + 1)) continue;
       if (h < 0.016 && !isSolid(t[i - 5 * W])) deco[i] = 8;
@@ -423,6 +427,55 @@ export class World {
       if (t[y * W + x] === AIR) t[y * W + x] = ORE + ID['Hanging rain'];
     }
     for (let k = 0, n = 0; k < 200 && n < 5; k++) { const i = (c.y + off(8, 18)) * W + c.x + off(-24, 24); if (t[i] === CLOUD) { t[i] = ORE + ID['Thunder in a jar']; n++; } }
+  }
+
+  // ---- the Memory Stacks
+  /** A library of glass: wide halls full of hanging shelves. Some shelves are only a thin pane. */
+  private stacks(R: () => number) {
+    const { t, deco, seed } = this, off = (a: number, b: number) => Math.round(a + R() * (b - a)), side = R() < 0.5 ? 1 : -1, top = STACKS + 9;
+    for (let y = top; y < H; y++) for (let x = 0; x < W; x++) {
+      if (y >= BOTTOM) { t[y * W + x] = y < BOTTOM + 9 ? FROST : PRESS; continue; }
+      const n = noise(x / 27, y / 13, seed + 91) * 0.78 + noise(x / 5, y / 5, seed + 93) * 0.22;
+      t[y * W + x] = y > top + 3 && y < BOTTOM - 4 && n > 0.53 ? AIR : GLASS;
+    }
+    // shelves
+    for (let y = top + 10; y < BOTTOM - 10; y += 7) {
+      for (let x = 6; x < W - 16;) {
+        const w = off(4, 9), thin = R() < 0.4;
+        let free = R() < 0.62;
+        for (let k = -1; free && k <= w; k++) if (t[y * W + x + k] !== AIR || t[(y - 3) * W + x + k] !== AIR || t[(y + 3) * W + x + k] !== AIR) free = false;
+        if (free) for (let k = 0; k < w; k++) t[y * W + x + k] = thin ? PANE : GLASS;
+        x += free ? w + off(3, 7) : 3;
+      }
+    }
+    this.scatter(R, top, BOTTOM - 1, GLASS, 6);
+    for (let k = 0; k < 110; k++) { // hot spots, where the reactor dreams
+      const cx = off(10, W - 10), cy = off(top + 20, BOTTOM - 14), r = 1.6 + R() * 2;
+      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (Math.hypot(x, y) < r && t[(cy + y) * W + cx + x] === GLASS) t[(cy + y) * W + cx + x] = R() < 0.14 ? ORE + ID['Corium'] : HOT;
+    }
+    const line = TRACKS[2];
+    for (let x = 0; x < W; x++) {
+      for (let y = line - 6; y < line; y++) t[y * W + x] = AIR;
+      for (const y of [line - 7, line, line + 1]) t[y * W + x] = GLASS;
+    }
+    const near = (a: number, b: number, s = side) => SHIP_X + s * off(a, b);
+    Object.assign(this.rooms, { reading: { x: near(8, 30) - 11, y: 4172, w: 22, h: 8 }, memory: { x: near(14, 40, -side) - 9, y: 4392, w: 18, h: 8 } });
+    for (const id of ['reading', 'memory'] as const) this.carve(id, this.rooms[id], PLATE, GLASS);
+    // somewhere to stand, with room above
+    const spot = (y0: number, y1: number, spread: number): [number, number] => {
+      for (let k = 0; k < 4000; k++) {
+        const x = SHIP_X + off(-spread, spread), y = off(y0, y1), i = y * W + x;
+        if (t[i] === AIR && t[i + W] === GLASS && t[i - W] === AIR && t[i - 2 * W] === AIR && t[i + 1] === AIR && t[i - 1] === AIR && !this.inRoom(x, y) && Math.abs(y - line) > 9) return [x, y];
+      }
+      return [SHIP_X, y1];
+    };
+    for (let k = 0; k < 10; k++) this.memories.push(spot(top + 12 + k * 84, top + 12 + (k + 1) * 84, 90));
+    for (let k = 0; k < 5; k++) { const [x, y] = spot(3960 + k * 130, 3960 + (k + 1) * 130, 70); t[y * W + x] = ORE + ID['Overdue book']; }
+    for (let y = top + 4; y < BOTTOM - 2; y++) for (let x = 3; x < W - 3; x++) {
+      const i = y * W + x, h = hash(x, y, seed + 97);
+      if (t[i] !== AIR || t[i + W] !== GLASS || h > 0.13 || this.inRoom(x, y) || y + 1 === line || isSolid(t[i - 1]) || isSolid(t[i + 1]) || isSolid(t[i - W]) || isSolid(t[i - 2 * W])) continue;
+      deco[i] = h < 0.06 ? 10 : h < 0.075 ? 11 : h < 0.09 ? 12 : h < 0.1 ? 8 : 0;
+    }
   }
 
   /** The Old Fish breaks the floor: a lake opens around this point, with a ledge on each side. */

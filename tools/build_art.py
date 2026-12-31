@@ -102,6 +102,7 @@ THEMES = {
     'bloom': None, 'flesh': ['#2a0f2e', '#6b2a5e', '#b0527e', '#e8a0a0', '#ffe6d2'], 'hedge': ['#0a1c1c', '#17483c', '#2f8a5a', '#8ce07a', '#f0ffc0'],
     'hot': ['#141a0c', '#33421a', '#5f7a26', '#a3cc3a', '#efff9c'], 'honey': ['#2a1204', '#7a3a0a', '#c87a14', '#f0ac2e', '#fff0a6'],
     'lava': ['#3a0c06', '#8a1f0a', '#d8481a', '#ff9a2a', '#fff0a0'], 'scorch': ['#1c0a0e', '#4a1c1c', '#8a3a30', '#d8786a', '#ffe0c8'], 'storm': ['#0c1232', '#26356e', '#5570b8', '#b4d4f6', '#ffffff'],
+    'glass': ['#0c2c40', '#1f6a8a', '#5cc4cc', '#c8fff0', '#ffffff'], 'frost': ['#10183a', '#3a5a9c', '#8ab4e8', '#e0f0ff', '#ffffff'],
     'wood': ['#1c100c', '#4a2c1c', '#7a4c2c', '#b07a44', '#e8c088'],
 }
 
@@ -140,6 +141,9 @@ ITEMS = [  # name, icon, colour (None keeps the icon as drawn)
     ('Uranium', 'I_Rock05', '#a6ff3f'), ('Plasma glass', 'I_Diamond', '#ff6a3a'), ('Fused gold', 'ORE', '#ffc83f'), ('Control rod', 'I_Telescope', None),
     ('Tungsten', 'ORE', '#a9c0cc'), ('Uranium glass', 'I_Jade', '#b6ff3c'), ('Cobalt-60', 'I_Opal', '#5fc8ff'), ('Firesalt', 'I_Crystal03', '#ff7a3f'), ('Felt moss', 'I_Clover', None),
     ('Badge', 'Ac_Medal01', None), ('Solid lightning', 'I_Crystal03', '#ffe45a'), ('Hanging rain', 'I_Crystal01', '#8fc4ee'), ('Thunder in a jar', 'I_Bottle03', '#c9b8ff'),
+    # the Memory Stacks
+    ('Memory shard', 'I_Diamond', '#9ffcff'), ('Quantum salt', 'I_Crystal03', '#e8f0ff'), ('Name plate', 'E_Metal07', '#d8b36a'), ('Iridium', 'I_Rock05', '#d0a8ff'),
+    ('Thorium', 'ORE', '#ffdf6e'), ('Corium', 'I_SolidShell', None), ('Overdue book', 'W_Book06', None),
 ]
 
 
@@ -198,9 +202,10 @@ def gear():
         'frost': ramp(rpg('W_Gun003'), ['#0a2030', '#1f6a8c', '#4fc4e8', '#c0f4ff', '#ffffff']),
         'magnet': rpg('I_Cannon04'),
         'plasma': rpg('W_Staff06'),
+        'echo': rpg('S_Wind03'),
         'drill': mine(1, 1), 'hull': rpg('E_Metal04'), 'oxygen': rpg('P_Blue06'), 'battery': rpg('S_Thunder01'), 'cargo': mine(1, 4),
         'lamp': mine(0, 0), 'jets': rpg('S_Fire03'), 'scanner': rpg('I_Telescope'),
-        'ribs': rpg('E_Metal03'), 'boron': ramp(rpg('E_Metal09'), ['#1a1030', '#4a2f86', '#8a6ad8', '#c8b4ff', '#ffffff']), 'lining': ramp(rpg('I_SilverBar'), ['#10131c', '#3a4256', '#6d7a94', '#a8b4c8', '#e4eaf4']),
+        'ribs': rpg('E_Metal03'), 'tungsten': ramp(rpg('E_Metal01'), ['#10181c', '#3a5058', '#7a98a4', '#c4dce4', '#ffffff']), 'boron': ramp(rpg('E_Metal09'), ['#1a1030', '#4a2f86', '#8a6ad8', '#c8b4ff', '#ffffff']), 'lining': ramp(rpg('I_SilverBar'), ['#10131c', '#3a4256', '#6d7a94', '#a8b4c8', '#e4eaf4']),
         'rebreather': ramp(rpg('C_Elm04'), ['#1c0f08', '#6b3a14', '#c8862e', '#ffd27a', '#fff6d8']),
     }
     sheet = Image.new('RGBA', (32 * len(G), 32))
@@ -220,6 +225,7 @@ PAINT = {
     'spider': [['#1a1024', '#4a2f6e', '#8a5cc4', '#c8a0f4', '#f4e6ff'], ['#0a201c', '#1f5a4a', '#3fa07c', '#9ae0b8', '#e8fff0'],
                ['#240e14', '#6a2434', '#c04a5c', '#f49aa0', '#ffe8e4']],
     'bee': [['#2a1608', '#8a5a10', '#e0a41a', '#ffd84a', '#fff3a8'], ['#1a0f24', '#5a3a7a', '#a878d0', '#dcb8f4', '#f8f0ff'], ['#0a2018', '#2a6a50', '#58b088', '#b0ecc8', '#f0fff6']],
+    'crystal': [['#0c2a4a', '#2a7ab8', '#6cc8f0', '#c0f0ff', '#ffffff'], ['#2a1040', '#7a3a98', '#c07ad8', '#f0c0ff', '#ffffff'], ['#0c3028', '#2a8a6a', '#6cd8b0', '#c8ffe8', '#ffffff']],
     'hat': [['#140c30', '#3a2a86', '#6a55d8', '#a99cff', '#f0ecff'], ['#2a0c14', '#7a1f3a', '#c8486a', '#ff9ab0', '#ffe8ee'], ['#0a2018', '#1f6a50', '#48b088', '#a8f0cc', '#f0fff6']],
     'cap': [['#2a0f14', '#8a2f34', '#d85a50', '#ffa890', '#ffeadd'], ['#0c1c2a', '#2a5a7a', '#4a9ac8', '#a0d8f0', '#f0fbff'],
             ['#1c1430', '#4a3a78', '#8a6ac8', '#ccb0f4', '#f8f0ff']],
@@ -285,6 +291,18 @@ def cap_body(i, pal):
     return g
 
 
+def geode_body(i, pal):
+    """The Geode: glass panels, and crystals where the engine was."""
+    g, o = body(i, pal), Image.new('RGBA', (CW, CH))
+    d = ImageDraw.Draw(o)
+    for x, h, w, c in ((16, 30, 7, '#e07ad8'), (26, 40, 8, '#7fd8ff'), (38, 34, 7, '#b48cff'), (46, 24, 5, '#8ff0d0')):
+        y, light = CH - 46, tuple(int(v + (255 - v) * .5) for v in rgb(c)) + (255,)
+        d.polygon([(x - w // 2, y), (x - w // 2 - 2, y - h + 9), (x, y - h), (x + w // 2 + 2, y - h + 9), (x + w // 2, y)], fill=rgba(c))
+        d.polygon([(x - w // 2, y), (x - w // 2 - 2, y - h + 9), (x, y - h), (x - 1, y)], fill=light)
+    o.alpha_composite(g)
+    return o
+
+
 def cart_body(i, pal):
     """The Wizard's Cart: no tracks, a hat, and sparks where the wheels should be."""
     g, o, b, r = body(i, pal, False), Image.new('RGBA', (CW, CH)), (0, 1, 2, 1)[i % 4], random.Random(i)
@@ -339,7 +357,7 @@ def drill(k, cols=('#f3f8fc', '#b9c5d2', '#74829a', '#3b4256')):
 
 
 def machines():
-    kinds = {'digger': body, 'spider': spider_body, 'cap': cap_body, 'bee': bee_body, 'hat': cart_body}
+    kinds = {'digger': body, 'spider': spider_body, 'cap': cap_body, 'bee': bee_body, 'hat': cart_body, 'crystal': geode_body}
     sheet = Image.new('RGBA', (CW * 4, CH * 3 * len(kinds)))
     for j, (k, fn) in enumerate(kinds.items()):
         for v in range(3):
@@ -436,6 +454,7 @@ def people():
         'diver': diver(),
         'witch': witch(),
         'mage': [load('mages-rework/mage-light.png').crop((x * 24, 32, x * 24 + 24, 64)) for x in (0, 1, 2, 1)],
+        'golem': [load('golems/golem_7.png')] * 2,
     }
     sheet, info = Image.new('RGBA', (64 * 4, 56 * len(drivers))), {}
     for j, (k, fr) in enumerate(drivers.items()):
@@ -449,6 +468,17 @@ def people():
 
 
 # ---- creatures and characters
+def books():
+    """Four colours, open and half closed, so they can flap."""
+    b, r = load('rpg-icons/I_Book.png').crop((1, 1, 33, 33)), []
+    for pal in (None, ['#2a0c14', '#8a2438', '#e08a98', '#fff0e8'], ['#0c2a1c', '#2a7a4c', '#8ad8a0', '#f0fff0'], ['#241040', '#6a3ab0', '#c0a0f0', '#fff8ff']):
+        o = ramp(b, pal) if pal else b
+        half = Image.new('RGBA', (32, 32))
+        half.alpha_composite(o.resize((32, 20), 0), (0, 4))
+        r += [o, half]
+    return r
+
+
 def slimes(k):
     s = load('animated-slime/slime-Sheet.png')
     fr = [double(s.crop((x * 32, 0, x * 32 + 32, 25))) for x in range(4)]
@@ -479,7 +509,9 @@ def sprites():
         'kest': same_box([hue(f, 90, .8, 1) for f in diver()]),
         'conductor': same_box(conductor()),
         'fire': frames(load('gothicvania-church/fireball.png'), 26),
-        'slime': same_box(slimes(1)), 'slimelet': same_box(slimes(.6)),
+        'golem': same_box([flip(f) for f in frames(load('walking-ice-golem/walking-ice-golem-48px.png'), 48)]),
+        'librarian': [double(f) for f in same_box([flip(f) for f in frames(load('walking-ice-golem/walking-ice-golem-48px.png'), 48)])],
+        'book': books(), 'slime': same_box(slimes(1)), 'slimelet': same_box(slimes(.6)),
         'arch': [double(f) for f in same_box([flip(hue(f, -50, 1.1, 1.45)) for f in frames(load('gothicvania-church/wizard.png'), 81)[4:13]])],
         'copy': same_box([hue(f, 0, .25, .8) for f in helmet(frames(load('gothicvania-town/bearded-idle.png'), 40))]),
         'aster': same_box(diver()),
@@ -533,7 +565,8 @@ def portraits():
          'murmur': pic(shroom(2, 0, 97, 98, 64, 95), '#4a1c66', 1.4, 14), 'truffle': pic(shroom(0, 0, 162, 98, 96, 95), '#3a1430', 1, 16),
          'kest': load('cyberpunk-portraits/Cyber_Faces_002.png').crop((96, 96, 192, 192)), 'tansy': pic(tansy()[0], '#2c3f78', 2, 6),
          'arch': pic(flip(hue(frames(load('gothicvania-church/wizard.png'), 81)[6], -50, 1.1, 1.45)), '#5a1a14', 1.7, 6), 'copy': pic(hue(helmet(frames(load('gothicvania-town/bearded-idle.png'), 40))[0], 0, .25, .8), '#4a2018', 2.6, 8),
-         'aster': pic(diver()[0], '#1c2a5c', 2.6, 12), 'slime': pic(slimes(1)[0], '#4a1810', 1.4, 40),
+         'aster': pic(diver()[0], '#1c2a5c', 2.6, 12), 'librarian': pic(flip(frames(load('walking-ice-golem/walking-ice-golem-48px.png'), 48)[0]), '#1c4a68', 1.8, 8), 'first': pic(hue(helmet(frames(load('gothicvania-town/bearded-idle.png'), 40))[0], 0, .05, 1.35), '#2a5a78', 2.6, 8),
+         'slime': pic(slimes(1)[0], '#4a1810', 1.4, 40),
          'conductor': pic(conductor()[0], '#4a3a2a', 2.6, 12), 'bee': pic(gif('wasp/waspy_boi_2.gif')[0], '#8a4a10', 2, 26)}
     sheet = Image.new('RGBA', (96 * len(P), 96), rgba('#142131'))
     for i, p in enumerate(P.values()):
@@ -616,6 +649,28 @@ def scenery():
     arch.alpha_composite(wall.crop((560, 0, 624, 192)), (160, 0))
     save(ramp(arch, ['#141c3c', '#2c3f78', '#5a78b8', '#f0c878', '#fff4c8']), 'back4')
     save(ramp(arch, ['#2a0c10', '#6e2016', '#c8501c', '#ffb03a', '#fff0a0']), 'back5')
+    # endless bookshelves for the Memory Stacks
+    shelf, rnd = Image.new('RGBA', (288, 192), rgba('#0b2a3a')), random.Random(8)
+    d = ImageDraw.Draw(shelf)
+    for row in range(4):
+        y = row * 48
+        x = 6
+        while x < 282:
+            if rnd.random() < .12:
+                x += rnd.randrange(6, 16)
+                continue
+            w, h, c = rnd.randrange(4, 9), rnd.randrange(22, 36), rnd.choice(['#164a5c', '#1c5a68', '#2a4a70', '#3a3a6a', '#1f6a6a', '#4a3a58', '#255a80'])
+            d.rectangle((x, y + 40 - h, x + w - 1, y + 39), fill=rgba(c))
+            d.line((x, y + 40 - h, x, y + 39), fill=tuple(min(255, v + 26) for v in rgb(c)) + (255,))
+            if rnd.random() < .4:
+                d.rectangle((x + 1, y + 44 - h, x + w - 2, y + 45 - h), fill=rgba('#6aa0a0'))
+            x += w + (1 if rnd.random() < .3 else 0)
+        d.rectangle((0, y + 40, 287, y + 43), fill=rgba('#2f7a86'))
+        d.rectangle((0, y + 44, 287, y + 46), fill=rgba('#061c28'))
+    for x in (0, 144):
+        d.rectangle((x, 0, x + 4, 191), fill=rgba('#23606e'))
+        d.line((x, 0, x, 191), fill=rgba('#3f98a0'))
+    save(dim(shelf, .8), 'back6')
     train = load('pixel-train/z_0.png').crop((131, 0, 580, 97))
     q = train.load()
     for y in range(train.height):

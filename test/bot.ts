@@ -1,5 +1,5 @@
 // A simple scripted player. It uses the same buttons and shop as a person, and proves that the game can be finished.
-import { TRACKS, BOTTOM, CAMP_REPAIR, FISH, FURNACE, ID, QUARTERS, SHIP_X, UPGRADES, W, WALL, WEAPONS, type WeaponId } from '../src/data.ts';
+import { TRACKS, BOTTOM, STACKS, CAMP_REPAIR, FISH, FURNACE, ID, QUARTERS, SHIP_X, UPGRADES, W, WALL, WEAPONS, type WeaponId } from '../src/data.ts';
 import { Game, idle, newProgress, type Ev, type Input } from '../src/sim.ts';
 import { isSoft, LAVA, PLATE } from '../src/world.ts';
 
@@ -50,8 +50,8 @@ export class Bot {
     if (this.frames % 240 === 0) { if (Math.hypot(p.x - this.oldX, p.y - this.oldY) < 1) this.way = []; this.oldX = p.x; this.oldY = p.y; }
     if (!this.way.length || this.stuck > 45) {
       const R = this.g.world.rooms, hell = p.reactor && p.y > R.reactor.y - 450, low = hell || (p.quarters && p.y > R.quarters.y - 250), deep = low || (p.words.length >= 3 && p.y > R.murmur.y - 60), c = hell ? R.reactor : low ? R.quarters : deep ? R.murmur : R.camp, camp = deep || (p.camp && p.y > c.y - 40);
-      const line = p.ticket && p.said.includes('lineB') && !hell && p.y > TRACKS[1] - 20;
-      const w = this.path((x, y) => (line ? y === TRACKS[1] : camp ? x > c.x + 1 && x < c.x + c.w - 1 && y === c.y + c.h : y <= 0));
+      const glassy = p.ticket && p.said.includes('lineC') && p.y > TRACKS[2] - 160, line = glassy || (p.ticket && p.said.includes('lineB') && !hell && p.y > TRACKS[1] - 20);
+      const w = this.path((x, y) => (line ? y === TRACKS[glassy ? 2 : 1] : camp ? x > c.x + 1 && x < c.x + c.w - 1 && y === c.y + c.h : y <= 0));
       if (!w) { this.trapped++; this.note(`trapped at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}`); this.g.rescue(); this.state = 'shop'; return; }
       this.way = w;
       this.stuck = 0;
@@ -90,7 +90,7 @@ export class Bot {
         if (g.ground) { this.shaft = this.dryColumn(p.x, p.y, p.y + 30, 22); this.state = 'walk'; } else i.down = false;
         if (!g.ground && g.vy > 4) i.up = true;
       }
-      if (g.ground && g.dig.cells.some(([x, y]) => g.world.get(x, y) === PLATE || (p.y > WALL + 9 && g.hardness(x, y) === 99 && p.y < BOTTOM - 36)) && p.y < BOTTOM - 2 && !(p.y > WALL - 2 && p.y < WALL && !p.lining) && !(p.y > FURNACE - 2 && p.y < FURNACE && !p.boron) && !(p.y >= this.target - 1 && g.world.inRoom(p.x, p.y - 0.5))) { this.shaft += 9; this.state = 'walk'; } // the metal floor of a room
+      if (g.ground && g.dig.cells.some(([x, y]) => g.world.get(x, y) === PLATE || (p.y > WALL + 9 && g.hardness(x, y) === 99 && p.y < STACKS - 36)) && p.y < BOTTOM - 2 && !(p.y > STACKS - 2 && p.y < STACKS && !p.tungsten) && !(p.y > WALL - 2 && p.y < WALL && !p.lining) && !(p.y > FURNACE - 2 && p.y < FURNACE && !p.boron) && !(p.y >= this.target - 1 && g.world.inRoom(p.x, p.y - 0.5))) { this.shaft += 9; this.state = 'walk'; } // the metal floor of a room
       else if (this.mustLeave()) this.state = 'home';
       else if (p.y >= this.target) { this.state = 'side'; const c = g.world.rooms.camp; if (Math.abs(p.y - c.y - 5) < 1) this.dir = c.x + 6 > p.x ? 1 : -1; if (this.goalX !== null && p.y > FURNACE) this.dir = this.goalX > p.x ? 1 : -1; }
       if (Math.abs(p.x - this.shaft) > 1.2) { i.down = false; steer(this.shaft); }
@@ -100,7 +100,7 @@ export class Bot {
       if (this.dir > 0) i.right = true; else i.left = true;
       if (this.mustLeave() || Math.abs(p.x - this.shaft) > (p.y > FURNACE ? 70 : 45)) this.state = 'home';
     } else if (this.state === 'home') {
-      if (p.ticket && Math.abs(p.y - TRACKS[1]) < 0.6 && !p.reactor) { this.way = []; if (g.near === 'train') { g.ride('ship'); this.state = 'shop'; } } else if ((p.camp && g.near === 'camp') || (g.near === 'murmur' && p.words.length >= 5) || (g.near === 'quarters' && p.quarters) || (g.near === 'reactor' && p.reactor)) { g.lift('ship'); this.state = 'shop'; } else if (g.near === 'murmur') { // rest here and carry on
+      if (p.ticket && (Math.abs(p.y - TRACKS[2]) < 0.6 || (Math.abs(p.y - TRACKS[1]) < 0.6 && !p.reactor))) { this.way = []; if (g.near === 'train') { g.ride('ship'); this.state = 'shop'; } } else if ((p.camp && g.near === 'camp') || (g.near === 'murmur' && p.words.length >= 5) || (g.near === 'quarters' && p.quarters) || (g.near === 'reactor' && p.reactor)) { g.lift('ship'); this.state = 'shop'; } else if (g.near === 'murmur') { // rest here and carry on
         this.dir = -this.dir;
         this.shaft = Math.round(p.x) + 13 * this.dir;
         this.target = p.lining && p.parts.drill >= 4 ? FURNACE - 1 : p.said.includes('deck') ? 1980 : Math.min(WALL - 1, Math.max(p.record, 1800) + 60);
@@ -205,7 +205,7 @@ export class Bot {
     const g = this.g, p = g.p;
     const back = g.home, extra = (Math.abs(p.x - this.shaft) / 6) / g.maxOxygen;
     const air = g.has('oxygen') ? p.oxygen / g.maxOxygen : 1;
-    return air < back.oxygen + extra + 0.08 || p.power / g.maxPower < back.power + 0.1 || (g.has('hull') && p.hull <= 1) || (g.usedSlots >= g.maxSlots && this.target < 1300) || (g.usedSlots >= g.maxSlots && p.y > 1450 && this.target < BOTTOM - 1) || g.p.rad > 1.5 || (g.usedSlots >= g.maxSlots && p.y > FURNACE && !p.reactor);
+    return air < back.oxygen + extra + 0.08 || p.power / g.maxPower < back.power + 0.1 || (g.has('hull') && p.hull <= 1) || (g.usedSlots >= g.maxSlots && this.target < 1300) || (g.usedSlots >= g.maxSlots && p.y > 1450 && this.target < STACKS - 5) || g.p.rad > 1.5 || (g.usedSlots >= g.maxSlots && p.y > FURNACE && !p.reactor);
   }
 
   private shop() {
@@ -215,6 +215,7 @@ export class Bot {
     if (g.buildRebreather()) this.note('built the Rebreather');
     if (p.said.includes('crush') && g.buildRibs()) this.note('built the Ribbed hull');
     if (p.said.includes('deck') && g.buildLining()) this.note('built the Lead lining');
+    if (p.said.includes('glass') && g.buildTungsten()) this.note('built the Tungsten shell');
     if (p.said.includes('bell') && g.buildBoron()) this.note('built the Boron hull');
     if (p.rebreather && !p.camp && p.parts.drill >= 2 && g.need(CAMP_REPAIR)) {
       // drive the repair parts down to Camp Tallow
@@ -245,16 +246,17 @@ export class Bot {
       g.lift(there ? 'quarters' : 'murmur');
       const from = there ? r : g.world.rooms.murmur;
       this.shaft = Math.round(from.x + from.w / 2) + (p.trips % 2 ? 13 : -13) + (Math.floor(p.trips / 2) % 3) * 4;
-      this.target = p.boron && p.parts.drill >= 5 ? BOTTOM - 1 : p.said.includes('bell') ? 2560 + ((p.trips * 90) % 400) : FURNACE - 1;
+      this.target = p.boron && p.parts.drill >= 5 ? (p.tungsten && p.parts.drill >= 6 ? BOTTOM - 1 : STACKS - 1) : p.said.includes('bell') ? 2560 + ((p.trips * 90) % 400) : FURNACE - 1;
       const q = g.world.rooms;
       if (!there && QUARTERS.every(([n, k]) => (p.cargo[ID[n]] ?? 0) >= k)) { this.shaft = r.x + 6; this.target = r.y + r.h; return; }
       if (p.said.includes('bell') && !p.boron && (p.store[ID['Radium salt']] ?? 0) < 3) { g.lift('murmur'); this.shaft = q.murmur.x + 7 + (p.trips % 2 ? 1 : -1) * (13 + ((p.trips * 3) % 24)); this.target = WALL + 7; return; } // green salt in the hot layer
       if (p.boron && p.parts.drill >= 5) {
         const rods = (p.store[ID['Control rod']] ?? 0) + (p.cargo[ID['Control rod']] ?? 0);
-        if (p.reactor) { g.lift('reactor'); this.shaft = Math.round(p.arch ? q.arch.x - 6 : q.arch.x + 9); if (!p.arch) this.target = p.parts.hull < 3 ? 3820 : q.arch.y + q.arch.h; } else if (rods >= 4) { g.loadUp(ID['Control rod'], 4); this.shaft = q.reactor.x + 12; this.target = q.reactor.y + q.reactor.h; } else this.target = 3780;
+        if (p.reactor) { if (p.said.includes('lineC') && p.ticket && p.tungsten) g.ride('lineC'); else g.lift('reactor'); this.shaft = Math.round(p.arch ? q.arch.x - 6 : q.arch.x + 9); if (!p.arch) this.target = p.parts.hull < 3 ? 3820 : q.arch.y + q.arch.h; } else if (rods >= 4) { g.loadUp(ID['Control rod'], 4); this.shaft = q.reactor.x + 12; this.target = q.reactor.y + q.reactor.h; } else this.target = 3780;
         if (!p.reactor && p.said.includes('lineB') && (p.ticket || g.buyTicket())) g.ride('lineB');
         const aim = this.target > 3780 ? this.shaft : p.reactor ? this.shaft : this.shaft, y = g.p.y;
-        this.goalX = this.target > BOTTOM - 5 || this.target === 3780 || this.target === 3820 ? null : aim;
+        this.goalX = this.target > STACKS - 5 || this.target === 3780 || this.target === 3820 ? null : aim;
+        if (p.arch && p.said.includes('glass') && !p.tungsten) { this.target = 3760 + ((p.trips * 13) % 90); this.goalX = null; } // gather tungsten and cobalt first
         this.shaft = this.dryColumn(aim, y, this.target, p.reactor ? (p.arch ? 26 : 8) : 44);
       }
     } else if (p.words.length >= 5) {

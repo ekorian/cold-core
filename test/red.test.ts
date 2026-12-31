@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'bun:test';
-import { BADGES, BORON, BOTTOM, FOES, FURNACE, ID, NET, REACTOR, TRACKS, W, WEAPONS } from '../src/data.ts';
+import { BADGES, BORON, STACKS, FOES, FURNACE, ID, NET, REACTOR, TRACKS, W, WEAPONS } from '../src/data.ts';
 import { Game, type Foe } from '../src/sim.ts';
 import { AIR, CLOUD, LAVA, makeWorld, ORE, packMap, RED, unpackMap, World } from '../src/world.ts';
 import { cave, deep, fresh, run } from './helpers.ts';
@@ -20,12 +20,12 @@ test('the furnace door is one closed layer that needs the Boron hull, and the wa
   g.p.parts.drill = 6; g.p.lining = true;
   for (let x = 0; x < W; x++) {
     for (let y = FURNACE; y < FURNACE + 9; y++) { assert.ok(w.solid(x, y)); assert.equal(g.hardness(x, y), 99); }
-    for (let y = BOTTOM - 34; y < BOTTOM - 31; y++) { assert.ok(w.solid(x, y)); assert.equal(g.hardness(x, y), 99); }
+    for (let y = STACKS - 34; y < STACKS - 31; y++) { assert.ok(w.solid(x, y)); assert.equal(g.hardness(x, y), 99); }
   }
   g.p.boron = true; g.p.arch = true;
   assert.equal(g.hardness(200, FURNACE + 1), 6);
-  assert.equal(g.hardness(200, BOTTOM - 33), 6);
-  assert.equal(g.hardness(200, BOTTOM), 99);
+  assert.equal(g.hardness(200, STACKS - 33), 6);
+  assert.equal(g.hardness(200, STACKS), 99);
   for (const [n, k] of BORON) assert.ok(w.t.filter((t) => t === ORE + ID[n]).length > k * 20, n);
 });
 

@@ -1,7 +1,7 @@
 import type { MachineId, DriverId } from './data.ts';
 
-export type Face = 'iris' | 'okonjo' | 'ambrose' | 'bertha' | 'fish' | 'murmur' | 'truffle' | 'kest' | 'tansy' | 'conductor' | 'bee' | 'arch' | 'copy' | 'aster' | 'slime';
-export const NAMES: Record<Face, string> = { iris: 'IRIS', okonjo: 'Dr. Okonjo', ambrose: 'Old Ambrose', bertha: 'Bertha', fish: 'The Old Fish', murmur: 'Murmur', truffle: 'Old Truffle', kest: 'Warden Kest', tansy: 'Tansy', conductor: 'The Conductor', bee: 'Accountant Two', arch: 'The Archsorcerer', copy: 'Copy 17', aster: 'Pilot Aster', slime: 'A lava slime' };
+export type Face = 'iris' | 'okonjo' | 'ambrose' | 'bertha' | 'fish' | 'murmur' | 'truffle' | 'kest' | 'tansy' | 'conductor' | 'bee' | 'arch' | 'copy' | 'aster' | 'slime' | 'librarian' | 'first';
+export const NAMES: Record<Face, string> = { iris: 'IRIS', okonjo: 'Dr. Okonjo', ambrose: 'Old Ambrose', bertha: 'Bertha', fish: 'The Old Fish', murmur: 'Murmur', truffle: 'Old Truffle', kest: 'Warden Kest', tansy: 'Tansy', conductor: 'The Conductor', bee: 'Accountant Two', arch: 'The Archsorcerer', copy: 'Copy 17', aster: 'Pilot Aster', slime: 'A lava slime', librarian: 'The Librarian', first: 'The signal' };
 
 /** One line on the radio. Each key is said once per save. */
 export const RADIO: Record<string, string> = {
@@ -54,6 +54,17 @@ export const RADIO: Record<string, string> = {
   lineB: 'Rails again, at 3,400 metres. Line B. The train charges you while you ride. Somebody has swept the platform.',
   archFirst: 'The way down is locked, with a spell and a padlock. The key belongs to whoever rings that bell.',
   glass: 'Below this the rock turns to glass, and the glass is full of pictures. One of them is of my own keyboard, from the front.',
+  tungsten: 'It glows, and boron is not enough this time. A Tungsten shell would be. Tungsten and cobalt are both in the Red Decks.',
+  hard6: 'This glass is older than the ship. Drill 6 can cut it. Please cut gently. It is full of people.',
+  z6: 'The Memory Stacks. A library. The books are loose, and something large is tidying up. I would whisper, if I had a whisper.',
+  pane: 'The thin shelves only hold you for a moment. They are meant for poetry.',
+  book: 'You have a book on the roof. They like your lamp. The golems want them back, so just drive up to one.',
+  filed: 'It bowed. I have never been bowed at. It was probably for you.',
+  lineC: 'Line C, at 4,300 metres. The timetable is in Latin and it is still on time.',
+  sig1: 'Hello. You can hear me properly now, I think. I am sorry about the noise. It was me. I am you. I was the first.',
+  sig2: 'I did not call you here to blame you. I called because I had to choose alone, and I do not think I chose well.',
+  sig3: 'It is not far now. It is cold, and then it is not. Bring somebody, if you have somebody.',
+  frost: 'It is a hundred and fifty below on the other side of that wall. The heater will not do it. And there is light behind it. Daylight.',
   bell: 'I can hear a bell from below. It is noon, apparently. It is noon every nine minutes.',
   flower: 'Ambrose says his hat will tell you about each trip. I checked. It is a hat.',
 };
@@ -78,6 +89,9 @@ export const OKONJO = [
   { at: 2700, text: 'I analysed the honey. It is honey. I analysed it again, with toast.' },
   { at: 3040, text: 'I asked for a lava slime in a jar. The jar is gone. The table is gone. The slime is very pleased with itself.' },
   { at: 3480, text: 'You found somebody down there with your face and a kettle. I have questions. Mostly about the kettle.' },
+  { at: 4000, text: 'A golem brought back my library card. I never had a library card. It has my signature and a photograph of me laughing. I am keeping it.' },
+  { at: 4500, text: 'I looked at a splinter of the glass under the microscope. There was a small me in it, looking at a splinter of glass. I went for a walk.' },
+  { at: 4790, text: 'Daylight. Under 4,800 metres of planet. I have packed a hat. For you. I am not going down there.' },
   { at: 3890, text: 'Glass that remembers. If it shows you something with me in it, I was not singing. That was the microscope.' },
   { at: 2990, text: 'Forty-one diggers, all with your seat position. I checked your file. It has one page, and the page is new.' },
   { at: 2190, text: 'Paint. In our colour. With a deck number, in our handwriting. I am going to need the big notebook.' },
@@ -135,6 +149,37 @@ export const CONDUCTOR = {
   ticket: 'Good evening. Ticket, please. No ticket? Then that will be 500 credits, once, for all time. We have never had a passenger, so I made up the price.',
   aboard: 'All aboard. That is you. I have never missed a stop. Nobody has ever got off at one, either. Where to?',
 };
+
+export const LIBRARIAN = {
+  first: 'Shhh. ... Thank you. You may talk now. I am the Librarian. I put things in order. I have been doing it for 300 years, and yesterday I finished the letter A.',
+  idle: ['Memories are filed by how warm they are. It is not a good system, but it is an honest one.', 'The small golems throw books. They are young. Nine hundred years, perhaps.', 'Somebody comes here in every one of your numbers. They all stop at the same shelf. It is at 4,400. I dust it.'],
+  books: 'Three books, returned. Let me see. "How to Drive a Digger", "Tulips for Beginners", "Forty Days". You are 300 years late. The fine is... no. There is no fine. Please take this instead. It grew behind the encyclopedias.',
+  skill: 'There. You knew this once. It is a pleasure to give a thing back to the person who lost it.',
+  all: 'That was the last of what I had of you. You are quite complete now. More than most.',
+};
+
+/** Scenes in the glass, from the top of the Stacks to the bottom. */
+export const MEMORIES = [
+  { name: 'A kitchen', text: 'Eleven people around a table for six. Somebody has made pancakes in the shape of the ship. The captain eats the engine first.' },
+  { name: 'A snowball', text: 'The first morning after landing. A child throws a snowball at a robot arm. The robot arm thinks about it, and throws one back.' },
+  { name: 'A long corridor', text: 'Nine hundred beds with glass lids. People are saying goodnight to each other. "Six days," says a voice you know. It is IRIS, and she sounds very young.' },
+  { name: 'Two gardeners', text: 'Ambrose, with brown hair. Next to him somebody in your boots, laughing, with a tulip bulb in each hand. "Here?" "No. Lower. Much lower."' },
+  { name: 'A yellow digger', text: 'It is brand new. Somebody is painting a number on the door with a very small brush. It says 1. They step back to look, and they are proud of it.' },
+  { name: 'A purple light', text: 'The Bloom, when it was small. It was the size of a dinner plate, and it was singing. It was singing because it was getting too warm.' },
+  { name: 'An argument', text: 'IRIS and the one in the digger. "Nine hundred people," says IRIS. "And one of those," says the other, and points at the wall. The wall hums a little. Nobody wins.' },
+  { name: 'A printer', text: 'A door behind a wall. A light goes on. Somebody opens their eyes, says "Good morning", and then: "Oh. No. What did I do?" IRIS says: "Nothing yet."' },
+  { name: 'An empty chair', text: 'One seat, one switch, under a painted blue sky. Somebody has left a sandwich box on it, so the next one will know that they are in the right place.' },
+  { name: 'A window', text: 'You, looking into the glass, right now. The one inside waves first.' },
+];
+
+export const FIRST_MEMORY = [
+  'The oldest glass there is. Somebody is standing in it, in a white digger, at the bottom of the world. They are you. They are crying a little, and one hand is on a switch.',
+  'The engine is running, and it is warm, and everything that sings in the rock is dying of it. If the engine stops, nine hundred people stay asleep. If it runs, the Bloom is gone. There is nobody to ask.',
+  'Ambrose is standing behind them. He does not say anything. The hand moves. All the lights go out, and it gets very quiet, and a little later something small begins to sing again.',
+  'Then the one in the glass picks up a microphone. "If anybody ever finds this," they say, "please come down. I would like to know what you would have done."',
+];
+
+export const BENCH = 'You sit next to Ambrose. For a while nobody says anything. "I saw it, you know," he says. "The switch. I never told anyone. I thought, if I plant enough things, it will come out even." He pours you some tea. "Did it?"';
 
 export const COPY17 = {
   first: 'Oh. A new one. What number are they up to? %? They are getting quicker. Sit down. I am seventeen. I stopped here, and I kept the kettle.',
@@ -206,6 +251,8 @@ export const UNLOCK: Record<MachineId | DriverId, string> = {
   digger: '', miner: '',
   spider: 'New machine: Spider Legs. Change it in the garage at the ship.',
   cap: 'New machine: Toadstool. It heals one hit per trip. Change it in the garage at the ship.',
+  crystal: 'New machine: The Geode. It hums when it is near something good.',
+  golem: 'New driver: The Golem. One more hit, and very good manners.',
   hat: 'New machine: The Wizard\'s Cart. It floats, and lava leaves it alone.',
   bee: 'New machine: The Bumble. It nearly flies.',
   mage: 'New driver: The Apprentice. Weapons use less power.',
@@ -221,6 +268,9 @@ export const DECK_5 = 'A painted wall, straight across the planet. White, a litt
 export const FURNACE_DOOR = 'A hot steel door, and a bell behind it. The sorcerers call it the furnace. The plan of the ship calls it the furnace too. It is the first thing we have all agreed on. '
   + 'It is very red down there, and very hot, and something is ringing for lunch. Lead will not be enough. The workshop is thinking about boron.';
 
-export const THE_END = 'The rock ends here. Below it there is glass, all the way down, and there are pictures in the glass. A kitchen. A birthday. Somebody in a yellow digger, laughing. '
-  + 'A book flies past on the other side, and then another one, and something very large and polite is trying to put them in order. That is where the next chapter starts. '
-  + 'There is still plenty to do above this line.';
+export const INTO_GLASS = 'The rock ends here. Below it there is glass, all the way down, and there are pictures in the glass. A kitchen. A birthday. Somebody in a yellow digger, laughing. '
+  + 'A book flies past on the other side, and then another one, and something very large and polite is trying to put them in order. It is hot rock first, though. The workshop has an idea about tungsten.';
+
+export const THE_END = 'A wall of frost, and the drill will not even touch it. Your breath stops in the air and stays there. '
+  + 'But there is light on the other side. It is not a lamp. It is blue, and it moves, like a sky with clouds in it. Somebody has planted a tree there, and it has leaves. '
+  + 'That is where the last chapter starts. There is still plenty to do above this line.';

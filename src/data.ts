@@ -5,10 +5,11 @@ export const SALT_END = 1400; // the first three zones end here
 export const FISH = 1342; // where the Old Fish breaks the floor
 export const WALL = 2200; // the painted wall
 export const FURNACE = 3000; // the hot steel door of the Red Decks
-export const BOTTOM = 3900; // where this version of the game stops
+export const STACKS = 3900; // here the rock turns to glass
+export const BOTTOM = 4800; // where this version of the game stops
 export const H = BOTTOM + 40;
 export const TRACK = 2510; // the floor of the Night Train tunnel
-export const TRACKS = [TRACK, 3400]; // line A and line B
+export const TRACKS = [TRACK, 3400, 4300]; // lines A, B and C
 export const SHIP_X = 322;
 
 export interface Item { name: string; price: number; zones: number[]; rate: number; use: string; eat?: string }
@@ -68,6 +69,13 @@ export const ITEMS: Item[] = [
   { name: 'Solid lightning', price: 1250, zones: [], rate: 0, use: 'Fills the battery at once', eat: 'Use' },
   { name: 'Hanging rain', price: 900, zones: [], rate: 0, use: 'Keeps you cool for a minute. Slimes lose you', eat: 'Use' },
   { name: 'Thunder in a jar', price: 1500, zones: [], rate: 0, use: 'Blows a hole around you. You are fine', eat: 'Open' },
+  { name: 'Memory shard', price: 1500, zones: [6], rate: 0.9, use: 'The Librarian trades them for things you used to know' },
+  { name: 'Quantum salt', price: 1800, zones: [6], rate: 0.7, use: 'Marks this spot. The next pinch brings you back to it', eat: 'Pinch' },
+  { name: 'Name plate', price: 0, zones: [6], rate: 0.3, use: 'One for each of you. Somebody will want these' },
+  { name: 'Iridium', price: 2100, zones: [6], rate: 0.8, use: 'The hardest thing that still shines' },
+  { name: 'Thorium', price: 1300, zones: [6], rate: 0.9, use: 'Warm, calm and very old' },
+  { name: 'Corium', price: 2600, zones: [6], rate: 0.35, use: 'Heavy. Do not lick, says Dr. Okonjo' },
+  { name: 'Overdue book', price: 0, zones: [], rate: 0, use: 'Stamped 300 years ago. The Librarian is not angry' },
 ];
 /** Only grows inside the Great Cap. */
 /** Only in the Honey Works. */
@@ -83,6 +91,7 @@ export const ZONES = [
   { name: 'The Bloom', from: 1400, theme: 'bloom', temp: 15, heat: 0, biomes: ['Spores', 'Coral', 'Asleep'] },
   { name: 'Hull Nine', from: 2200, theme: 'snow', temp: 5, heat: 0, biomes: ['Great hall', 'Kitchens', 'Observatory'] },
   { name: 'The Red Decks', from: 3000, theme: 'scorch', temp: 180, heat: 0.25, biomes: ['Forge', 'Sealed', 'Flooded with coolant'] },
+  { name: 'The Memory Stacks', from: 3900, theme: 'glass', temp: -20, heat: 0.1, biomes: ['City', 'Childhood', 'Static'] },
 ];
 
 /** The screen starts empty. Each gauge appears once, in this order, and stays. It does nothing before it is visible. */
@@ -102,7 +111,7 @@ export const GAUGES: Record<Gauge, { name: string; line: string }> = {
 
 export type Part = 'drill' | 'hull' | 'oxygen' | 'battery' | 'cargo' | 'lamp' | 'jets' | 'scanner';
 export const START: Record<Part, number> = { drill: 1, hull: 1, oxygen: 1, battery: 1, cargo: 1, lamp: 1, jets: 1, scanner: 0 };
-export const HULL = [0, 3, 5, 8], OXYGEN = [0, 5 * 60, 9 * 60, 16 * 60], BATTERY = [0, 150, 270, 500], SLOTS = [0, 12, 18, 28], LAMP = [0, 5, 8, 12], CLIMB = [0, 9, 13];
+export const HULL = [0, 3, 5, 8], OXYGEN = [0, 5 * 60, 9 * 60, 16 * 60], BATTERY = [0, 150, 270, 500], SLOTS = [0, 12, 18, 28, 40], LAMP = [0, 5, 8, 12], CLIMB = [0, 9, 13, 17];
 export const PER_SLOT = 5;
 
 export interface Upgrade { part: Part; level: number; what: string; price: number; zone: number }
@@ -125,9 +134,12 @@ export const UPGRADES: Upgrade[] = [
   { part: 'scanner', level: 2, what: 'Reaches further, and finds rooms you have not seen', price: 24000, zone: 5 },
   { part: 'hull', level: 3, what: '8 hits instead of 5, and dents repair slowly', price: 28000, zone: 5 },
   { part: 'drill', level: 6, what: 'Digs through steel like snow', price: 36000, zone: 5 },
+  { part: 'jets', level: 3, what: 'Climbs very fast, for half the power', price: 60000, zone: 6 },
+  { part: 'cargo', level: 4, what: '40 slots, and the first full load of a trip flies home by itself', price: 60000, zone: 6 },
+  { part: 'drill', level: 7, what: 'The last drill. Nothing is too hard', price: 80000, zone: 6 },
 ];
 
-export type WeaponId = 'flare' | 'rivet' | 'arc' | 'frost' | 'magnet' | 'plasma';
+export type WeaponId = 'flare' | 'rivet' | 'arc' | 'frost' | 'magnet' | 'plasma' | 'echo';
 export const WEAPONS: Record<WeaponId, { name: string; what: string; dmg: number; power: number; price: number; zone: number; wait: number }> = {
   flare: { name: 'Flare gun', what: 'Burns, and lights the cave for 10 seconds', dmg: 14, power: 3, price: 300, zone: 0, wait: 0.4 },
   rivet: { name: 'Rivet cannon', what: 'Straight shot with good range', dmg: 24, power: 4, price: 800, zone: 1, wait: 0.35 },
@@ -135,6 +147,7 @@ export const WEAPONS: Record<WeaponId, { name: string; what: string; dmg: number
   frost: { name: 'Frost sprayer', what: 'Short range. Freezes enemies, and you can stand on them', dmg: 55, power: 6, price: 6000, zone: 3, wait: 0.55 },
   magnet: { name: 'Magnet hook', what: 'Pulls ore out of the wall and small enemies off their feet', dmg: 75, power: 7, price: 10000, zone: 4, wait: 0.5 },
   plasma: { name: 'Plasma lance', what: 'Goes through walls and everybody behind them', dmg: 125, power: 11, price: 32000, zone: 5, wait: 0.8 },
+  echo: { name: 'Echo pulse', what: 'Hits everybody you can see, all at once', dmg: 190, power: 14, price: 70000, zone: 6, wait: 1.4 },
 };
 export const DRILL_DMG = 8;
 
@@ -143,6 +156,7 @@ export const REBREATHER: [string, number][] = [['Airstone', 15], ['Rubber sap', 
 export const RIBS: [string, number][] = [['Spring steel', 12], ['Cork stone', 6]];
 export const LINING: [string, number][] = [['Lead', 20], ['Osmium', 5]];
 export const BORON: [string, number][] = [['Boron crystal', 15], ['Radium salt', 3]];
+export const TUNGSTEN: [string, number][] = [['Tungsten', 15], ['Cobalt-60', 5]];
 export const REACTOR: [string, number][] = [['Control rod', 4]];
 export const QUARTERS: [string, number][] = [['Access key', 1], ['Circuit slab', 6]];
 export const CAMP_REPAIR: [string, number][] = [['Titanium', 10], ['Lithium', 10]];
@@ -151,14 +165,15 @@ export const DRAW = { idle: 0.1, drill: 0.4, jets: 0.55 };
 export const ICE_AIR = 20;
 export const LAST_BREATH = 15; // seconds you have once the oxygen is gone
 
-export type MachineId = 'digger' | 'spider' | 'cap' | 'bee' | 'hat';
-export type DriverId = 'miner' | 'explorer' | 'weaver' | 'diver' | 'witch' | 'mage';
+export type MachineId = 'digger' | 'spider' | 'cap' | 'bee' | 'hat' | 'crystal';
+export type DriverId = 'miner' | 'explorer' | 'weaver' | 'diver' | 'witch' | 'mage' | 'golem';
 export const MACHINES: Record<MachineId, { name: string; what: string; trade: string; how: string }> = {
   digger: { name: 'The Digger', what: 'Tracks, a cabin and a good drill. Nothing strange about it.', trade: 'No gift, no price', how: 'You start with it' },
   spider: { name: 'Spider Legs', what: 'The spiders built it for you, to say sorry.', trade: 'Climbs walls without power, one hit less', how: 'Win over Bertha, 620 m' },
   cap: { name: 'Toadstool', what: 'It rained in the garage and this happened.', trade: 'Heals one hit per trip, slow in the cold', how: 'Old Truffle, in the Great Cap' },
   bee: { name: 'The Bumble', what: 'It should not be able to fly. It nearly can.', trade: 'Climbs faster and glides, 4 fewer cargo slots', how: 'Bring six lost workers back to the Honey Works' },
   hat: { name: 'Wizard\'s Cart', what: 'It floats because nobody told it to stop.', trade: 'Lava does not touch it, uses 10% more power', how: 'Beat the Archsorcerer, 3,850 m' },
+  crystal: { name: 'The Geode', what: 'Grown in a library, very quietly.', trade: 'Points to the best ore by itself, drills 10% slower', how: 'Bring three overdue books to the Librarian, 4,180 m' },
 };
 export const DRIVERS: Record<DriverId, { name: string; what: string; trade: string; how: string }> = {
   miner: { name: 'The Miner', what: 'Helmet, apron, sandwich.', trade: 'No gift, no price', how: 'You start as this one' },
@@ -167,9 +182,10 @@ export const DRIVERS: Record<DriverId, { name: string; what: string; trade: stri
   diver: { name: 'The Diver', what: 'For places with no air, or too much water.', trade: 'One more minute of air, walks slower', how: 'The Brine Dark, 1,000 m' },
   witch: { name: 'The Witch', what: 'The hat came first.', trade: 'Mushrooms last twice as long. Bees will be nervous', how: 'Teach Murmur ten words, 1,800 m' },
   mage: { name: 'The Apprentice', what: 'Passed the exam by accident.', trade: 'Weapons use 10% less power, one hit less', how: 'Teach Tansy three machine words, 2,400 m' },
+  golem: { name: 'The Golem', what: 'Solid rock, soft heart.', trade: 'One more hit, 10% slower', how: 'Give five books back to crystal golems' },
 };
 
-export type Kind = 'crab' | 'spider' | 'fish' | 'bertha' | 'mage' | 'capling' | 'oldfish' | 'truffle' | 'sorcerer' | 'bee' | 'slime' | 'slimelet' | 'arch';
+export type Kind = 'crab' | 'spider' | 'fish' | 'bertha' | 'mage' | 'capling' | 'oldfish' | 'truffle' | 'sorcerer' | 'bee' | 'slime' | 'slimelet' | 'arch' | 'golem' | 'book';
 export const FOES: Record<Kind, { name: string; hp: number; w: number; h: number }> = {
   crab: { name: 'Ice crab', hp: 30, w: 0.8, h: 0.85 },
   spider: { name: 'Shaft spider', hp: 60, w: 0.9, h: 0.6 },
@@ -179,12 +195,25 @@ export const FOES: Record<Kind, { name: string; hp: number; w: number; h: number
   sorcerer: { name: 'Sorcerer', hp: 220, w: 0.9, h: 1.3 },
   slime: { name: 'Lava slime', hp: 360, w: 1.5, h: 0.8 },
   slimelet: { name: 'Small lava slime', hp: 110, w: 0.8, h: 0.45 },
+  golem: { name: 'Crystal golem', hp: 540, w: 1.1, h: 1.35 },
+  book: { name: 'Loose book', hp: 1, w: 0.7, h: 0.6 },
   arch: { name: 'The Archsorcerer', hp: 3000, w: 1.8, h: 2.7 },
   bee: { name: 'Worker bee', hp: 60, w: 0.8, h: 0.6 },
   capling: { name: 'Capling', hp: 40, w: 0.8, h: 0.8 },
   oldfish: { name: 'The Old Fish', hp: 700, w: 2.6, h: 2 },
   truffle: { name: 'Old Truffle', hp: 900, w: 2.4, h: 2.9 },
 };
+export const OVERDUE = 3; // books the Librarian is missing
+export const FILED = 5; // books given back to golems before one of them comes along
+export const SHARDS = 4; // memory shards for one skill
+/** Things you used to know. The Librarian gives them back. */
+export const SKILLS = {
+  hands: { name: 'Steady hands', what: 'You drill 20% faster' },
+  breath: { name: 'A deep breath', what: 'Three more minutes of air' },
+  feather: { name: 'A light foot', what: 'Jets use 25% less power' },
+  haggle: { name: 'A good story', what: 'Everything sells for 15% more' },
+};
+export type Skill = keyof typeof SKILLS;
 export const NET = 5; // superconductors to catch Pilot Aster
 export const BADGES = 3; // for Warden Kest
 export const TASTY = ['Royal jelly', 'Moonmilk', 'Truffle heart']; // what Copy 17 misses

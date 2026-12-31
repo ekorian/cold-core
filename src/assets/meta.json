@@ -15,6 +15,8 @@
   "lava",
   "scorch",
   "storm",
+  "glass",
+  "frost",
   "wood"
  ],
  "items": [
@@ -70,7 +72,14 @@
   "Badge",
   "Solid lightning",
   "Hanging rain",
-  "Thunder in a jar"
+  "Thunder in a jar",
+  "Memory shard",
+  "Quantum salt",
+  "Name plate",
+  "Iridium",
+  "Thorium",
+  "Corium",
+  "Overdue book"
  ],
  "gear": [
   "flare",
@@ -79,6 +88,7 @@
   "frost",
   "magnet",
   "plasma",
+  "echo",
   "drill",
   "hull",
   "oxygen",
@@ -88,6 +98,7 @@
   "jets",
   "scanner",
   "ribs",
+  "tungsten",
   "boron",
   "lining",
   "rebreather"
@@ -106,7 +117,8 @@
    "spider",
    "cap",
    "bee",
-   "hat"
+   "hat",
+   "crystal"
   ]
  },
  "drivers": {
@@ -145,6 +157,12 @@
    16,
    31,
    7
+  ],
+  "golem": [
+   2,
+   28,
+   32,
+   14
   ]
  },
  "sprites": {
@@ -244,38 +262,56 @@
    26,
    3
   ],
-  "slime": [
+  "golem": [
    778,
+   36,
+   46,
+   4
+  ],
+  "librarian": [
+   825,
+   72,
+   92,
+   4
+  ],
+  "book": [
+   918,
+   32,
+   32,
+   8
+  ],
+  "slime": [
+   951,
    56,
    28,
    4
   ],
   "slimelet": [
-   807,
+   980,
    28,
    14,
    4
   ],
   "arch": [
-   822,
+   995,
    126,
    106,
    9
   ],
   "copy": [
-   929,
+   1102,
    28,
    50,
    5
   ],
   "aster": [
-   980,
+   1153,
    32,
    36,
    4
   ],
   "gnome": [
-   1017,
+   1190,
    14,
    22,
    3
@@ -328,6 +364,8 @@
   "arch",
   "copy",
   "aster",
+  "librarian",
+  "first",
   "slime",
   "conductor",
   "bee"

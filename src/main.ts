@@ -69,10 +69,10 @@ async function boot() {
     if (e.e === 'radio') ui.radio(e.key);
     else if (e.e === 'gauge') ui.gauge(e.g);
     else if (e.e === 'note') ui.say(null, e.text);
-    else if (e.e === 'unlock') { ui.say(null, UNLOCK[e.id]); save(); } else if (e.e === 'boss') { ui.boss(e.kind, e.what); save(); } else if (e.e === 'dead') { view.snap(game); ui.printed(e.why); save(); } else if (e.e === 'end') { ui.theEnd(e.at); save(); } else if (e.e === 'log') ui.log(e.n); else if (e.e === 'truth') truth = true; else if (e.e === 'dock') pendingDock = true;
+    else if (e.e === 'unlock') { ui.say(null, UNLOCK[e.id]); save(); } else if (e.e === 'boss') { ui.boss(e.kind, e.what); save(); } else if (e.e === 'dead') { view.snap(game); ui.printed(e.why); save(); } else if (e.e === 'end') { ui.theEnd(e.at); save(); } else if (e.e === 'log') ui.log(e.n); else if (e.e === 'memory') { ui.scene(e.n); save(); } else if (e.e === 'truth') truth = true; else if (e.e === 'dock') pendingDock = true;
   };
 
-  const LABEL = { ship: 'Open the ship', garden: 'Talk to Old Ambrose', bertha: 'Talk to Bertha', camp: 'Camp Tallow', murmur: 'Talk to Murmur', truffle: 'Talk to Old Truffle', other: 'Look inside', tansy: 'Talk to Tansy', quarters: 'Deck 9 Quarters', kest: 'Talk to Warden Kest', graves: 'Look around', hive: 'Talk to Accountant Two', door: 'Open the sealed door', train: 'Board the Night Train', copy: 'Talk to Copy 17', reactor: 'The Quiet Reactor', arch: 'Talk to the Archsorcerer', aster: 'Talk to Pilot Aster', locker: 'Open the locker' };
+  const LABEL = { ship: 'Open the ship', garden: 'Talk to Old Ambrose', bertha: 'Talk to Bertha', camp: 'Camp Tallow', murmur: 'Talk to Murmur', truffle: 'Talk to Old Truffle', other: 'Look inside', tansy: 'Talk to Tansy', quarters: 'Deck 9 Quarters', kest: 'Talk to Warden Kest', graves: 'Look around', hive: 'Talk to Accountant Two', door: 'Open the sealed door', train: 'Board the Night Train', copy: 'Talk to Copy 17', reactor: 'The Quiet Reactor', arch: 'Talk to the Archsorcerer', aster: 'Talk to Pilot Aster', reading: 'Talk to the Librarian', memory: 'Look into the glass', locker: 'Open the locker' };
   let last = performance.now(), left = 0, bellAt = 0;
   const loop = (now: number) => {
     const dt = Math.min(0.1, (now - last) / 1000);

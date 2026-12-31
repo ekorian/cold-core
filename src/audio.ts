@@ -70,6 +70,9 @@ export class Sound {
     else if (e.e === 'thud') { this.noise(300, 0.3, 0.6, 60); this.tone(80, 34, 0.3, 0.4, 'sine'); }
     else if (e.e === 'shot') e.w === 'flare' ? this.noise(2400, 0.35, 0.22, 400) : e.w === 'rivet' ? this.tone(420, 90, 0.09, 0.2) : e.w === 'frost' ? this.noise(5200, 0.3, 0.2, 1800) : e.w === 'magnet' ? this.tone(160, 900, 0.16, 0.22, 'triangle') : this.tone(1400, 200, 0.18, 0.14, 'sawtooth');
     else if (e.e === 'bounce') this.tone(180, 620, 0.22, 0.2, 'sine');
+    else if (e.e === 'pulse') { this.tone(160, 1200, 0.5, 0.22, 'sine'); this.tone(320, 80, 0.7, 0.18, 'triangle'); }
+    else if (e.e === 'memory') this.chime([392, 494, 587, 740, 988], 0.16, 0.12);
+    else if (e.e === 'page') this.noise(3800, 0.18, 0.25, 1400);
     else if (e.e === 'beam') { this.tone(900, 120, 0.35, 0.25, 'sawtooth'); this.noise(3000, 0.3, 0.2, 400); }
     else if (e.e === 'strike') { this.noise(5000, 0.5, 0.45, 90); this.tone(1800, 60, 0.2, 0.2, 'square'); }
     else if (e.e === 'rod') this.chime([330, 440, 587, 880], 0.07, 0.2);

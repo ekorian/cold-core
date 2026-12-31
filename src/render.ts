@@ -1,13 +1,13 @@
-import { BOTTOM, FOES, FURNACE, H, ID, ITEMS, MOODS, POD, SHIP_X, TRACKS, W, WALL, ZONES } from './data.ts';
+import { BOTTOM, STACKS, FOES, FURNACE, H, ID, ITEMS, MOODS, POD, SHIP_X, TRACKS, W, WALL, ZONES } from './data.ts';
 import { hash } from './rng.ts';
 import { BOSSES, type Ev, type Game } from './sim.ts';
-import { AIR, BRINE, CLOUD, DEAD, DOOR, FLESH, GROWTH, HEDGE, HOT, HULL, isOre, isSolid, LAVA, ORE, PAINT, PLATE, PRESS, RED, SOIL, WAX } from './world.ts';
+import { AIR, BRINE, CLOUD, DEAD, FROST, GLASS, PANE, DOOR, FLESH, GROWTH, HEDGE, HOT, HULL, isOre, isSolid, LAVA, ORE, PAINT, PLATE, PRESS, RED, SOIL, WAX } from './world.ts';
 import { IMG, machine, META, MH, MW, prop, sprite, stand, type Prop } from './art.ts';
 
 const T = 32, CH = 8, CP = CH * T;
 const THEME = META.themes;
-const AMBIENT = [0.42, 0.38, 0.26, 0.5, 0.46, 0.5];
-const DUST = ['#a9bccd', '#6cb4e4', '#4f9c84', '#b06ae0', '#a8b8e8', '#ff9a5a'];
+const AMBIENT = [0.42, 0.38, 0.26, 0.5, 0.46, 0.5, 0.46];
+const DUST = ['#a9bccd', '#6cb4e4', '#4f9c84', '#b06ae0', '#a8b8e8', '#ff9a5a', '#9ff0ec'];
 const FONT = '"Jersey 10", monospace';
 
 interface Bit { x: number; y: number; vx: number; vy: number; t: number; c: string; s: number }
@@ -25,6 +25,7 @@ export class Renderer {
   private hive!: CanvasPattern;
   private bits: Bit[] = [];
   private pops: Pop[] = [];
+  private pulses: { x: number; y: number; t: number }[] = [];
   private beams: { pts: { x: number; y: number }[]; t: number }[] = [];
   private arcs: { pts: { x: number; y: number }[]; t: number }[] = [];
   private shake = 0;
@@ -108,6 +109,8 @@ export class Renderer {
     if (e.e === 'splash') for (const f of game.foes) if (f.kind === 'oldfish') spray(f.x, f.y - 1, 26, '#a8f0e0', 340);
     if (e.e === 'thud') this.shake = 0.25;
     if (e.e === 'hit') { this.shake = 0.3; this.flash = 0.25; }
+    if (e.e === 'pulse') this.pulses.push({ x: e.x, y: e.y, t: 0.6 });
+    if (e.e === 'memory' || e.e === 'page') spray(game.p.x, game.p.y - 1.5, 26, '#dffcff', 260);
     if (e.e === 'beam') this.beams.push({ pts: e.pts, t: 0.25 });
     if (e.e === 'strike') { this.arcs.push({ pts: [{ x: e.x, y: e.y - 12 }, { x: e.x + 1, y: e.y - 6 }, { x: e.x, y: e.y }], t: 0.2 }); spray(e.x, e.y, 14, '#ffe45a', 260); this.shake = Math.max(this.shake, 0.15); }
     if (e.e === 'rod') spray(game.p.x, game.p.y - 1, 30, '#8df0e0', 320);
@@ -121,8 +124,10 @@ export class Renderer {
     if (t === DEAD) return THEME.indexOf('amber');
     if (t === PRESS) return THEME.indexOf('hard');
     if (t === WAX) return THEME.indexOf('honey');
+    if (t === GLASS || t === PANE) return THEME.indexOf('glass');
+    if (t === FROST) return THEME.indexOf('frost');
     if (t === CLOUD || (y > FURNACE && isOre(t) && game.world.inStorm(x, y))) return THEME.indexOf('storm');
-    if (t === HOT || (y >= WALL && isOre(t) && (ITEMS[t - ORE].name === 'Radium salt' || ITEMS[t - ORE].name === 'Pitchblende' || t - ORE === ID['Uranium']))) return THEME.indexOf('hot');
+    if (t === HOT || (y >= WALL && isOre(t) && (ITEMS[t - ORE].name === 'Radium salt' || ITEMS[t - ORE].name === 'Pitchblende' || t - ORE === ID['Corium'] || t - ORE === ID['Uranium']))) return THEME.indexOf('hot');
     if (y > WALL && isOre(t) && game.world.inHive(x, y)) return THEME.indexOf('honey');
     if (t === HEDGE) return THEME.indexOf('hedge');
     if (t === SOIL) return THEME.indexOf('grass');
@@ -141,15 +146,16 @@ export class Renderer {
     const g = c.getContext('2d')!, w = game.world, x0 = kx * CH, y0 = ky * CH;
     g.translate(-x0 * T, -y0 * T);
     // 16 px cells, two per block each way
-    const solid = (cx: number, cy: number) => w.solid(cx >> 1, cy >> 1), kind = (cx: number, cy: number) => w.get(cx >> 1, cy >> 1);
+    const solid = (cx: number, cy: number) => w.solid(cx >> 1, cy >> 1) && (cy < STACKS * 2 || w.get(cx >> 1, cy >> 1) !== PANE), kind = (cx: number, cy: number) => w.get(cx >> 1, cy >> 1);
     for (let pass = 0; pass < 2; pass++) {
       for (let cy = y0 * 2 - 2; cy < (y0 + CH) * 2 + 2; cy++) {
         for (let cx = x0 * 2 - 2; cx < (x0 + CH) * 2 + 2; cx++) {
-          if (cy < 0 || !solid(cx, cy)) continue;
+          if (cy < 0 || (!solid(cx, cy) && kind(cx, cy) !== PANE)) continue;
           let t = kind(cx, cy);
           const px = cx * 16, py = cy * 16;
           if ((cy >> 1) >= WALL + 3 && isOre(t) && THEME[this.theme(cx >> 1, cy >> 1, t, game)] === 'snow') t = HULL;
           if ((cy >> 1) >= FURNACE + 9 && isOre(t) && THEME[this.theme(cx >> 1, cy >> 1, t, game)] === 'scorch') t = RED;
+          if (t === PANE) { if (!pass) { g.fillStyle = 'rgba(160,240,244,.42)'; g.fillRect(px, py, 16, (cy & 1) ? 0 : 9); g.fillStyle = '#eafffd'; g.fillRect(px, py, 16, (cy & 1) ? 0 : 2); g.fillStyle = 'rgba(92,196,204,.9)'; g.fillRect(px, py + 8, 16, (cy & 1) ? 0 : 2); } continue; }
           if (t === HULL || t === RED) { this.steel(g, cx, cy, px, py, pass, solid, kind); continue; }
           if (t === DOOR) { if (!pass) { g.fillStyle = '#1a2a54'; g.fillRect(px, py, 16, 16); g.fillStyle = '#4a66a8'; g.fillRect(px + (cx & 1 ? 0 : 3), py, 13, 16); g.fillStyle = '#ffd84a'; if (!(cy & 1)) g.fillRect(px + 6, py + 6, 4, 4); g.fillStyle = '#26315e'; g.fillRect(px, py + 15, 16, 1); } continue; }
           if (t === PAINT) t = PLATE;
@@ -202,7 +208,7 @@ export class Renderer {
       return;
     }
     const open = (x: number, y: number) => !solid(x, y) || kind(x, y) === DOOR, red = cy >= (FURNACE + 9) * 2;
-    if ((cy >> 1) >= BOTTOM - 34 && (cy >> 1) < BOTTOM - 31) { g.fillStyle = cx + cy & 1 ? 'rgba(168,120,255,.5)' : 'rgba(90,47,176,.55)'; g.fillRect(px, py, 16, 16); if (cx % 8 === 0 && (cy >> 1) === BOTTOM - 33) { g.fillStyle = '#ffd84a'; g.fillRect(px + 2, py + 2, 12, 10); g.fillStyle = '#3a1c7a'; g.fillRect(px + 7, py + 5, 2, 4); } }
+    if ((cy >> 1) >= STACKS - 34 && (cy >> 1) < STACKS - 31) { g.fillStyle = cx + cy & 1 ? 'rgba(168,120,255,.5)' : 'rgba(90,47,176,.55)'; g.fillRect(px, py, 16, 16); if (cx % 8 === 0 && (cy >> 1) === STACKS - 33) { g.fillStyle = '#ffd84a'; g.fillRect(px + 2, py + 2, 12, 10); g.fillStyle = '#3a1c7a'; g.fillRect(px + 7, py + 5, 2, 4); } }
     if (open(cx, cy - 1)) { g.fillStyle = red ? '#ff9a7a' : '#a8b8e8'; g.fillRect(px, py, 16, 3); g.fillStyle = red ? '#b04038' : '#6474b0'; g.fillRect(px, py + 3, 16, 3); g.fillStyle = '#141830'; g.fillRect(px, py + 6, 16, 1); }
     if (open(cx, cy + 1)) { g.fillStyle = red ? '#8a2f2c' : '#4a5a94'; g.fillRect(px, py + 12, 16, 4); g.fillStyle = '#141830'; g.fillRect(px, py + 11, 16, 1); }
     if (open(cx - 1, cy)) { g.fillStyle = red ? '#b04038' : '#6474b0'; g.fillRect(px, py, 3, 16); }
@@ -230,7 +236,7 @@ export class Renderer {
     if (O + this.vh > 0) {
       for (let z = 0; z < ZONES.length; z++) this.patterns[z].setTransform(new DOMMatrix().translate(-Math.round(L * 0.6), -Math.round(O * 0.6)));
       for (let x = Math.max(0, X0); x <= Math.min(W - 1, X1); x++) {
-        const cut = [0, w.edges[1][x], w.edges[2][x], w.edges[3][x], WALL, FURNACE, H];
+        const cut = [0, w.edges[1][x], w.edges[2][x], w.edges[3][x], WALL, FURNACE, STACKS, H];
         for (let z = 0; z < ZONES.length; z++) {
           const a = Math.max(cut[z], Y0), b = Math.min(cut[z + 1], Y1 + 1);
           if (b <= a) continue;
@@ -494,6 +500,7 @@ export class Renderer {
     }
     for (const line of TRACKS) if (Y1 >= line - 6 && Y0 <= line) this.train(game, X0, X1, line);
     if (Y1 > FURNACE) this.furnace(game, X0, X1, Y0, Y1);
+    if (Y1 > STACKS) this.library(game, X0, X1, Y0, Y1);
     for (const k of w.cabins.keys()) { // a light over every sealed door
       const r = w.cabins[k];
       if (p.cabins.includes(k) || !this.visible(r, X0, X1, Y0, Y1)) continue;
@@ -553,6 +560,41 @@ export class Renderer {
     }
     for (const s of game.strikes) { g.fillStyle = `rgba(255,228,90,${0.3 + (0.9 - s.t) * 0.6})`; g.fillRect(s.x * T - 22, s.y * T - 4, 44, 5); g.fillRect(s.x * T - 1, s.y * T - 160, 2, 156); }
   }
+  /** The people, scenes and shelves of the Memory Stacks. */
+  private library(game: Game, X0: number, X1: number, Y0: number, Y1: number) {
+    const { g, tick } = this, w = game.world, R = w.rooms, p = game.p, see = (id: keyof typeof R) => this.visible(R[id], X0, X1, Y0, Y1), left = (x: number) => p.x * T < x;
+    const spine = ['#5cc4cc', '#e08a98', '#8ad8a0', '#c0a0f0', '#ffd98a', '#8ab4e8'];
+    const pile = (x: number, f: number, n: number, k: number) => { for (let i = 0; i < n; i++) { g.fillStyle = spine[(i + k) % 6]; g.fillRect(x + ((i * 7 + k) % 5), f - 7 - i * 7, 26, 6); g.fillStyle = 'rgba(8,20,40,.4)'; g.fillRect(x + ((i * 7 + k) % 5), f - 3 - i * 7, 26, 2); } };
+    if (see('reading')) {
+      const r = R.reading, f = (r.y + r.h) * T, x = r.x * T;
+      for (const dx of [16, 130, 560]) { g.fillStyle = '#17485a'; g.fillRect(x + dx, f - 150, 84, 150); g.fillStyle = '#0b2a3a'; for (let k = 0; k < 4; k++) g.fillRect(x + dx + 5, f - 144 + k * 36, 74, 30); for (let k = 0; k < 4; k++) for (let i = 0; i < 9; i++) { const h = 17 + hash(i, k, dx) * 11 | 0; g.fillStyle = spine[Math.floor(hash(i, k, dx + 1) * 6)]; g.fillRect(x + dx + 7 + i * 8, f - 114 + k * 36 - h, 6, h); } }
+      g.fillStyle = '#7a4c2c'; g.fillRect(x + 372, f - 34, 96, 8); g.fillRect(x + 380, f - 26, 7, 26); g.fillRect(x + 453, f - 26, 7, 26); pile(x + 384, f - 34, 5, 2); pile(x + 430, f - 34, 3, 4);
+      g.fillStyle = '#ffd98a'; g.fillRect(x + 416, f - 58, 12, 10); g.fillStyle = '#8a5a10'; g.fillRect(x + 421, f - 48, 3, 14);
+      sprite(g, 'librarian', tick / 34, x + 322, f + 2, left(x + 322));
+      if (Math.floor(tick / 40) % 3 === 0) { g.fillStyle = '#ffffff'; g.fillRect(x + 392, f - 82, 14, 4); }
+    }
+    if (see('memory')) {
+      const r = R.memory, f = (r.y + r.h) * T, x = (r.x + r.w / 2) * T, on = Math.sin(tick / 40) * 0.12;
+      g.fillStyle = '#23606e'; g.fillRect(x - 104, f - 200, 208, 200); g.fillStyle = `rgba(${200 + on * 200 | 0},250,255,.92)`; g.fillRect(x - 96, f - 192, 192, 184);
+      g.fillStyle = '#8fd4e8'; g.fillRect(x - 96, f - 74, 192, 66); g.fillStyle = '#5cb8d0'; g.fillRect(x - 96, f - 40, 192, 32);
+      g.save(); g.translate(x - 74, f - 8 - MH); g.filter = 'saturate(0) brightness(1.7)'; machine(g, { m: 'digger', v: 0, d: 'miner' }, 0, null, true); g.filter = 'none'; g.fillStyle = '#1c2f52'; g.font = '13px "Jersey 10"'; g.fillText('1', 68, 68); g.restore();
+      g.fillStyle = '#3a4256'; g.fillRect(x + 62, f - 50, 6, 42); g.fillRect(x + 54, f - 54, 22, 8); g.fillStyle = '#d8432e'; g.fillRect(x + 62, f - 66 + (p.first ? 8 : 0), 6, 12);
+      g.save(); g.filter = 'saturate(.1) brightness(1.4)'; sprite(g, 'copy', tick / 22, x + 44, f - 8, false); g.restore();
+      g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - 86, f - 184, 6, 130); g.fillRect(x - 74, f - 184, 3, 90);
+      stand(g, 'lamp', x - 200, f + 1); stand(g, 'lamp', x + 200, f + 1);
+    }
+    for (const [n, [mx, my]] of w.memories.entries()) {
+      if (mx < X0 - 3 || mx > X1 + 3 || my < Y0 - 3 || my > Y1 + 3) continue;
+      const x = mx * T + 16, y = my * T - 8 + (this.calm ? 0 : Math.round(Math.sin(tick / 32 + n) * 4)), done = p.seen.includes(n);
+      g.globalAlpha = done ? 0.35 : 1;
+      g.fillStyle = '#5cc4cc'; g.fillRect(x - 21, y - 27, 42, 46); g.fillStyle = done ? '#17485a' : '#eafffd'; g.fillRect(x - 18, y - 24, 36, 40);
+      const hues = [['#ffd98a', '#e08a4a'], ['#cfe8ff', '#ffffff'], ['#8ab4e8', '#3a5a9c'], ['#8ad8a0', '#3f8a34'], ['#ffd84a', '#8a5a10'], ['#d66cff', '#6a2aa0'], ['#ff9a7a', '#8a2f2c'], ['#8ff4ff', '#17607a'], ['#9fd4ff', '#2a72b8'], ['#ffffff', '#5cc4cc']][n];
+      g.fillStyle = hues[0]; g.fillRect(x - 16, y - 22, 32, 22); g.fillStyle = hues[1]; g.fillRect(x - 16, y - 2, 32, 16); g.fillRect(x - 5, y - 14, 10, 14);
+      if (!done) for (let i = 0; i < 5; i++) { const a = tick / 26 + i * 1.26; g.fillStyle = '#ffffff'; g.fillRect(x + Math.cos(a) * 32 | 0, y - 4 + Math.sin(a) * 32 | 0, 3, 3); }
+      g.globalAlpha = 1;
+    }
+  }
+
   private floorUnder(w: Game['world'], x: number, y: number) { while (!w.solid(x, y) && y < BOTTOM) y++; return y; }
 
   private train(game: Game, X0: number, X1: number, line: number) {
@@ -576,7 +618,7 @@ export class Renderer {
         if (!d || w.solid(x, y)) continue;
         const z = w.zone(x, y), px = x * T, py = y * T;
         if (d >= 10) {
-          if (w.solid(x, y + 1) && y <= Y1 + 3) { if (z === 5) this.forge(d, x, y); else this.furniture(d, w.biome[4], x, y); }
+          if (w.solid(x, y + 1) && y <= Y1 + 3) { if (z === 6) this.bookshelf(d, x, y); else if (z === 5) this.forge(d, x, y); else this.furniture(d, w.biome[4], x, y); }
           continue;
         }
         if (d >= 6) {
@@ -602,6 +644,13 @@ export class Renderer {
         }
       }
     }
+  }
+
+  private bookshelf(d: number, x: number, y: number) {
+    const { g } = this, cx = x * T + 16, f = y * T + T, spine = ['#5cc4cc', '#e08a98', '#8ad8a0', '#c0a0f0', '#ffd98a', '#8ab4e8'], n = 2 + Math.floor(hash(x, y, 3) * 5);
+    if (d === 11) { // a reading lamp
+      g.fillStyle = '#2f7a86'; g.fillRect(cx - 1, f - 40, 3, 40); g.fillRect(cx - 9, f - 3, 19, 3); g.fillStyle = '#ffd98a'; g.fillRect(cx - 10, f - 52, 21, 13); g.fillStyle = '#fff6d8'; g.fillRect(cx - 7, f - 40, 15, 3);
+    } else if (d === 12) { g.fillStyle = '#7a4c2c'; g.fillRect(cx - 9, f - 58, 3, 58); g.fillRect(cx + 7, f - 58, 3, 58); for (let k = 0; k < 6; k++) g.fillRect(cx - 9, f - 52 + k * 9, 19, 2); } else for (let i = 0; i < n; i++) { g.fillStyle = spine[Math.floor(hash(i, x, y) * 6)]; const dx = (hash(x, i, y) - 0.5) * 8 | 0; g.fillRect(cx - 13 + dx, f - 6 - i * 6, 26, 5); g.fillStyle = 'rgba(8,20,40,.35)'; g.fillRect(cx - 13 + dx, f - 2 - i * 6, 26, 1); }
   }
 
   private forge(d: number, x: number, y: number) {
@@ -668,6 +717,9 @@ export class Renderer {
         for (let k = 0; k < tall; k += 2) { const wd = Math.max(2, Math.round(17 * (1 - k / tall))), lean = Math.round(Math.sin(k / 15 + tick / 34) * (k / 9)); g.fillStyle = (k >> 1) % 7 === 3 ? '#ffd84a' : k % 4 ? '#5a2fb0' : '#6f42cc'; g.fillRect(hx - wd + lean, hy - k, wd * 2, 2); }
         g.fillStyle = '#3a1c7a'; g.fillRect(hx - 26, hy, 52, 5); g.fillStyle = '#ffd84a'; g.fillRect(hx - 17, hy - 4, 34, 3);
         if (game.fight && game.shielded) { g.strokeStyle = tick % 20 < 10 ? 'rgba(141,240,224,.9)' : 'rgba(141,240,224,.5)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y - 52, 56, 74, 0, 0, Math.PI * 2); g.stroke(); }
+      } else if (f.kind === 'book') { const c = Math.floor(hash(f.home, 5) * 4); sprite(g, 'book', c * 2 + Math.floor(tick / 9 + f.home) % 2, x, y, f.flip); } else if (f.kind === 'golem') {
+        sprite(g, 'golem', f.mode === 'charge' ? tick / 4 : moving ? tick / 10 : 0, x, y + 1 + (f.mode === 'charge' ? Math.floor(tick / 3) % 2 : 0), f.flip);
+        if (f.calm) { const bx = x + (f.flip ? -18 : 18); g.fillStyle = '#e08a98'; g.fillRect(bx - 7, y - 30, 14, 10); g.fillStyle = '#ffffff'; g.fillRect(bx - 5, y - 28, 10, 6); } else if (f.mode === 'cast') sprite(g, 'book', 2, x, y - 44, f.flip);
       } else if (f.kind === 'bee') { sprite(g, 'bee', f.mode === 'lost' ? tick / 9 : tick / 3, x, y, f.flip); if (f.mode === 'lost') { g.fillStyle = '#ffd84a'; g.fillRect((x | 0) + 1, (y - 30) | 0, 3, 7); g.fillRect((x | 0) + 1, (y - 21) | 0, 3, 3); } } else sprite(g, f.kind, moving ? tick / 7 : f.kind === 'bertha' ? tick / 60 : 0, x, y + 1, f.kind === 'bertha' && f.calm ? f.x > p.x : f.flip);
       g.filter = 'none';
       if (!f.calm && !BOSSES.includes(f.kind) && f.hp < FOES[f.kind].hp) {
@@ -681,8 +733,10 @@ export class Renderer {
     }
     for (const b of game.bolts) {
       const x = (b.x * T) | 0, y = (b.y * T) | 0;
-      if (b.kind === 'fire') { g.drawImage(IMG.sprites, (Math.floor(tick / 5) % 3) * 26, META.sprites.fire[0], 26, 26, x - 13, y - 13, 26, 26); if (Math.random() < 0.4) this.bits.push({ x, y, vx: (Math.random() - 0.5) * 50, vy: -40, t: 0.3, c: '#ff8a4a', s: 2 }); } else if (b.kind === 'spark') { g.fillStyle = tick % 6 < 3 ? '#8ce07a' : '#ffe98a'; g.fillRect(x - 4, y - 4, 8, 8); g.fillStyle = '#ffffff'; g.fillRect(x - 2, y - 2, 4, 4); } else { g.fillStyle = '#e8a0c0'; g.fillRect(x - 5, y - 5, 10, 10); g.fillStyle = '#ffe6f2'; g.fillRect(x - 3, y - 4, 4, 4); }
+      if (b.kind === 'book') { g.save(); g.translate(x, y); g.rotate(tick / 7); g.drawImage(IMG.sprites, 64, META.sprites.book[0], 32, 32, -16, -16, 32, 32); g.restore(); } else if (b.kind === 'fire') { g.drawImage(IMG.sprites, (Math.floor(tick / 5) % 3) * 26, META.sprites.fire[0], 26, 26, x - 13, y - 13, 26, 26); if (Math.random() < 0.4) this.bits.push({ x, y, vx: (Math.random() - 0.5) * 50, vy: -40, t: 0.3, c: '#ff8a4a', s: 2 }); } else if (b.kind === 'spark') { g.fillStyle = tick % 6 < 3 ? '#8ce07a' : '#ffe98a'; g.fillRect(x - 4, y - 4, 8, 8); g.fillStyle = '#ffffff'; g.fillRect(x - 2, y - 2, 4, 4); } else { g.fillStyle = '#e8a0c0'; g.fillRect(x - 5, y - 5, 10, 10); g.fillStyle = '#ffe6f2'; g.fillRect(x - 3, y - 4, 4, 4); }
     }
+    for (const q of this.pulses) { q.t -= dt; const r = (0.6 - q.t) * 900; for (const [k, a] of [[0, 0.8], [26, 0.45], [54, 0.2]]) if (r > k) { g.strokeStyle = `rgba(220,250,255,${a * q.t * 1.6})`; g.lineWidth = 5; g.beginPath(); g.ellipse(q.x * T, q.y * T, r - k, (r - k) * 0.7, 0, 0, Math.PI * 2); g.stroke(); } }
+    this.pulses = this.pulses.filter((q) => q.t > 0);
     for (const b of this.beams) {
       b.t -= dt;
       const [A, B] = b.pts;
@@ -728,6 +782,7 @@ export class Renderer {
     if (game.flip > 0) { g.translate(0, MH - (game.tall * T) / (game.tiny > 0 ? 0.5 : 1) + MH); g.scale(1, -1); }
     g.translate(-MW / 2, 0);
     if (p.grown.includes('lamp')) { g.fillStyle = '#3f8a34'; g.fillRect(66, 22, 2, 10); this.flower(3, 61, 12); }
+    for (let i = 0; i < p.books; i++) { g.fillStyle = ['#e08a98', '#8ad8a0', '#c0a0f0', '#ffd98a', '#5cc4cc'][i]; g.fillRect(44 + (i % 2) * 3, 26 - i * 5, 24, 5); g.fillStyle = '#ffffff'; g.fillRect(46 + (i % 2) * 3, 28 - i * 5, 20, 1); }
     machine(g, p.look, moving ? Math.floor(tick / 5) : 0, down ? { x: 50, y: MH - 14 + Math.round(game.dig.k * 8), down: true, turn } : over ? { x: 50, y: 34 - Math.round(game.dig.k * 8), down: false, up: true, turn } : { x: Math.round(58 + this.drillOut * 30), y: MH - 27, down: false, turn });
     g.restore();
     if (p.grown.includes('beetle')) { g.fillStyle = '#1f6a5a'; const bx = p.x * T - game.face * 40 + Math.sin(tick / 20) * 6, by = p.y * T - 80 + Math.sin(tick / 9) * 4; g.fillRect(bx | 0, by | 0, 7, 5); g.fillStyle = '#8df0d0'; g.fillRect((bx + 1) | 0, by | 0, 3, 2); g.fillStyle = '#dff9ff'; g.fillRect((bx + (tick % 6 < 3 ? -2 : 3)) | 0, (by - 3) | 0, 5, 3); }
@@ -779,6 +834,7 @@ export class Renderer {
       room(R.quarters, p.quarters ? 0.85 : 0.45);
       if (Math.abs(p.y - game.track) < 20) { const c = game.trainClock; if (c < 14) add((game.trainAt) * T, (game.track - 1.5) * T, 420); }
       if (p.y > FURNACE) { room(R.copy, 0.75); room(R.reactor, p.reactor ? 0.8 : 0.4); room(R.arch, 0.62); }
+      if (p.y > STACKS - 10) { room(R.reading, 0.72); room(R.memory, 0.8); for (const [n, [mx, my]] of game.world.memories.entries()) if (Math.abs(mx - p.x) < 26 && Math.abs(my - p.y) < 18) add(mx * T, my * T, p.seen.includes(n) ? 60 : 150); }
     }
     room(R.truffle, 0.62);
     if (p.camp) room(R.camp, 0.85);
