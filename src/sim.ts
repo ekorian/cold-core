@@ -1,11 +1,11 @@
 import {
-  BATTERY, BOTTOM, CAMP_REPAIR, CLIMB, DRAW, DRILL_DMG, FISH, FOES, GIFT, H, HULL, ICE_AIR, ID, ITEMS, LAMP, LAST_BREATH, LINING, OXYGEN, PER_SLOT, POD,
-  MACHINES, QUARTERS, REBREATHER, RIBS, SHIP_X, SILK, SLOTS, SPELLS, START, TRACK, TREAT, UPGRADES, W, WALL, WEAPONS, WORDS, WORKERS, ZONES,
+  BADGES, BATTERY, BORON, BOTTOM, CAMP_REPAIR, CLIMB, DRAW, DRILL_DMG, FISH, FOES, FURNACE, GIFT, H, HULL, ICE_AIR, ID, ITEMS, LAMP, LAST_BREATH, LINING, OXYGEN, PER_SLOT, POD,
+  MACHINES, NET, QUARTERS, REACTOR, REBREATHER, RIBS, SHIP_X, SILK, SLOTS, SPELLS, START, TASTY, TRACKS, TREAT, UPGRADES, W, WALL, WEAPONS, WORDS, WORKERS, ZONES,
   type DriverId, type Gauge, type Kind, type MachineId, type Mood, type Part, type Spell, type Upgrade, type WeaponId,
 } from './data.ts';
 import { hash } from './rng.ts';
 import { LOGS } from './story.ts';
-import { AIR, BRINE, bytesToText, DEAD, DOOR, FLESH, GATE_THICK, GROWTH, HEDGE, HOT, HULL as DECK, isOre, isSoft, isSolid, makeWorld, ORE, PLATE, PRESS, ROCK, SOIL, textToBytes, WAX, World, type Room, type RoomId } from './world.ts';
+import { AIR, BRINE, CLOUD, DEAD, DOOR, FLESH, GATE_THICK, GROWTH, HEDGE, HOT, HULL as DECK, isOre, isSoft, isSolid, LAVA, makeWorld, ORE, packMap, PLATE, PRESS, RED, ROCK, SOIL, unpackMap, WAX, World, type Room, type RoomId } from './world.ts';
 
 export interface Input {
   left: boolean; right: boolean; up: boolean; down: boolean;
@@ -30,7 +30,7 @@ export type Ev =
   | { e: 'dug'; x: number; y: number; t: number } | { e: 'ore'; x: number; y: number; id: number } | { e: 'clink'; x: number; y: number }
   | { e: 'hit' } | { e: 'puff'; x: number; y: number; big?: boolean } | { e: 'boom'; x: number; y: number } | { e: 'shot'; w: WeaponId }
   | { e: 'arc'; pts: { x: number; y: number }[] } | { e: 'gauge'; g: Gauge } | { e: 'radio'; key: string } | { e: 'note'; text: string }
-  | { e: 'unlock'; id: MachineId | DriverId } | { e: 'boss'; kind: Kind; what: 'meet' | 'beaten' } | { e: 'grow'; x: number; y: number; hedge: boolean } | { e: 'bounce' } | { e: 'cast' } | { e: 'lake' } | { e: 'dead'; why: string } | { e: 'dock' } | { e: 'end'; at: 'deck' | 'bell' } | { e: 'log'; n: number } | { e: 'truth' } | { e: 'horn' } | { e: 'door' }
+  | { e: 'unlock'; id: MachineId | DriverId } | { e: 'boss'; kind: Kind; what: 'meet' | 'beaten' } | { e: 'grow'; x: number; y: number; hedge: boolean } | { e: 'bounce' } | { e: 'cast' } | { e: 'lake' } | { e: 'dead'; why: string } | { e: 'dock' } | { e: 'end'; at: 'deck' | 'bell' | 'glass' } | { e: 'beam'; pts: { x: number; y: number }[] } | { e: 'strike'; x: number; y: number } | { e: 'rod' } | { e: 'sizzle' } | { e: 'log'; n: number } | { e: 'truth' } | { e: 'horn' } | { e: 'door' }
   | { e: 'thud' } | { e: 'click' } | { e: 'splash' } | { e: 'ice' };
 
 /** Everything that is kept between sessions, apart from the dug blocks. */
@@ -44,8 +44,9 @@ export interface Progress {
   gen: number; ribs: boolean; fish: boolean; fishHp: number; lake: Room | null; words: number[]; truffle: 'new' | 'friend'; pads: [number, number][]; healed: boolean; beans: boolean;
   rad: number; lining: boolean; quarters: boolean; cabins: number[]; logs: number; graves: boolean; truth: boolean; spare: boolean; grave: Bag;
   tansy: number; spells: Spell[]; bees: number; returned: number; hiveShut: number; ticket: boolean; dined: number;
+  boron: boolean; reactor: boolean; arch: boolean; friend: boolean; aster: boolean; flown: number; bolts: number[]; storm: boolean; badges: boolean;
 }
-export const BOSSES: Kind[] = ['bertha', 'oldfish', 'truffle'];
+export const BOSSES: Kind[] = ['bertha', 'oldfish', 'truffle', 'arch'];
 
 const DT = 1 / 60;
 const EPS = 1e-6;
@@ -59,6 +60,7 @@ export function newProgress(seed: number): Progress {
     gen: 2, ribs: false, fish: false, fishHp: FOES.oldfish.hp, lake: null, words: [], truffle: 'new', pads: [], healed: false, beans: false,
     rad: 0, lining: false, quarters: false, cabins: [], logs: 0, graves: false, truth: false, spare: false, grave: {},
     tansy: 0, spells: [], bees: 0, returned: 0, hiveShut: -1, ticket: false, dined: -1,
+    boron: false, reactor: false, arch: false, friend: false, aster: false, flown: -1, bolts: [0, 0, 0, 0, 0, 0], storm: false, badges: false,
   };
 }
 
@@ -73,6 +75,11 @@ export class Game {
   bolts: Bolt[] = [];
   /** Seconds left of a shrinkcap and of an upcap. */
   tiny = 0; flip = 0;
+  /** How warm the machine looks to a lava slime, and how long a piece of hanging rain still cools it. */
+  warm = 0; cool = 0;
+  strikes: { x: number; y: number; t: number }[] = [];
+  /** With scanner 2: a room nobody has seen yet. */
+  hint2: { x: number; y: number } | null = null;
   private grow = new Map<number, number>();
   ice: Icicle[] = [];
   vx = 0; vy = 0; face = 1; ground = true; time = 0;
@@ -93,7 +100,7 @@ export class Game {
     this.world = makeWorld(p.seed);
     p.seed = this.world.seed;
     if (dug) this.world.unpack(dug, old);
-    if (explored) this.explored.set(textToBytes(explored).subarray(0, this.explored.length));
+    if (explored) unpackMap(explored, this.explored);
     for (const [x, y] of p.pads) this.world.deco[y * W + x] = 9;
     for (const k of p.cabins) this.doorCells(k).forEach(([x, y]) => { this.world.t[y * W + x] = AIR; });
     if (p.lake) this.clearLake(p.lake);
@@ -108,7 +115,7 @@ export class Game {
     return new Game(s.p, s.dug, s.seen);
   }
   save(): string {
-    return JSON.stringify({ p: this.p, dug: this.world.pack(), seen: bytesToText(this.explored) });
+    return JSON.stringify({ p: this.p, dug: this.world.pack(), seen: packMap(this.explored) });
   }
 
   // ---- numbers that depend on parts and skins
@@ -125,15 +132,19 @@ export class Game {
   get lampReach() { return (LAMP[this.p.parts.lamp] + (this.p.grown.includes('lamp') ? 2 : 0)) * (this.p.power > 0 ? 1 : 0.5); }
   get climb() { return CLIMB[this.p.parts.jets] + (this.p.look.m === 'bee' ? 3 : 0); }
   /** IRIS feels guilty after telling the truth: 10% off. */
-  cost(price: number) { return this.p.truth ? Math.round(price * 0.9) : price; }
+  cost(price: number, id?: WeaponId): number {
+    if (id === 'plasma' && this.p.friend) price /= 2; // Copy 17 knows where the old one is
+    return this.p.truth ? Math.round(price * 0.9) : price;
+  }
   private dmg(id: WeaponId) { return WEAPONS[id].dmg * (this.p.spells.includes('bigger') ? 1.25 : 1); }
-  get heatDraw() { return this.has('heat') && this.p.y > 20 && this.p.mood !== 'warm' ? ZONES[this.zone].heat * (this.p.look.m === 'cap' ? 1.5 : 1) : 0; }
+  get heatDraw() { return this.has('heat') && this.p.y > 20 && this.cool <= 0 && (this.p.mood !== 'warm' || this.zone === 5) ? ZONES[this.zone].heat * (this.p.look.m === 'cap' ? 1.5 : 1) : 0; }
   get docked() { return this.p.y < 0.5 && Math.abs(this.p.x - SHIP_X) < 9; }
   /** What the climb to the nearest refill costs, as a share of each full gauge. Shown as a mark on the bars. */
   get home() {
-    const { camp, murmur, quarters } = this.world.rooms, y = this.p.y;
-    const far = this.p.quarters && y > quarters.y ? y - quarters.y - quarters.h : this.p.words.length >= 3 && y > murmur.y ? y - murmur.y - murmur.h : this.p.camp && y > camp.y ? y - camp.y - camp.h : y;
-    const t = Math.max(0, far) / Math.min(this.climb, this.zone === 2 ? 8 : 99) * 1.2 + (far > 20 ? 4 : 0);
+    const { camp, murmur, quarters, reactor } = this.world.rooms, y = this.p.y;
+    const far = this.p.reactor && y > reactor.y ? y - reactor.y - reactor.h : this.p.quarters && y > quarters.y ? y - quarters.y - quarters.h : this.p.words.length >= 3 && y > murmur.y ? y - murmur.y - murmur.h : this.p.camp && y > camp.y ? y - camp.y - camp.h : y;
+    const line = this.p.ticket && this.p.said.includes('lineB') && y > TRACKS[1] ? y - TRACKS[1] : 1e9;
+    const t = Math.max(0, Math.min(far, line)) / Math.min(this.climb, this.zone === 2 ? 8 : 99) * 1.2 + (far > 20 ? 4 : 0);
     return { oxygen: Math.min(1, t / this.maxOxygen), power: Math.min(1, (t * (DRAW.idle + DRAW.jets + this.heatDraw)) / this.maxPower) };
   }
   has(g: Gauge) { return this.p.gauges.includes(g); }
@@ -147,14 +158,17 @@ export class Game {
   }
 
   /** The closest thing the E key works on. */
-  get near(): 'ship' | 'door' | 'train' | RoomId | null {
+  get near(): 'ship' | 'door' | 'train' | 'aster' | RoomId | null {
     if (this.docked) return 'ship';
     const r = this.world.inRoom(this.p.x, this.p.y - 0.5);
     if (r === 'bertha' || r === 'truffle') return this.fight || !this.foes.some((f) => f.kind === r && Math.abs(f.x - this.p.x) < 7) ? null : r;
     if (r === 'locker') return this.p.drivers.includes('diver') ? null : r;
+    if (r === 'arch') return this.fight || this.p.arch || !this.foes.some((f) => f.kind === 'arch') ? null : r;
     if (r) return r;
+    const c = this.world.storm;
+    if (this.p.y > FURNACE && Math.abs(this.p.x - c.x - 1) < 4 && this.world.inStorm(this.p.x, this.p.y - 1)) return 'aster';
     if (this.trainHere && this.inTunnel()) return 'train';
-    return this.zone === 4 && this.door() >= 0 ? 'door' : null;
+    return this.zone >= 4 && this.door() >= 0 ? 'door' : null;
   }
 
   // ---- one frame, always 1/60 s
@@ -178,6 +192,7 @@ export class Game {
     this.stepLoose();
     this.stepBolts();
     this.regrow();
+    this.lightning();
     if (Math.floor(x0) !== Math.floor(this.p.x) || Math.floor(y0) !== Math.floor(this.p.y)) { this.reveal(); this.milestones(); }
   }
 
@@ -186,18 +201,22 @@ export class Game {
   get trainClock() { return this.time % 45; }
   get trainHere() { return this.trainClock > 3 && this.trainClock < 12; }
   get nextTrain() { return Math.ceil(this.trainClock < 12 ? 0 : 48 - this.trainClock); }
-  inTunnel() { return this.p.y > TRACK - 5 && this.p.y < TRACK + 0.5; }
+  /** The closest railway line: A at 2,510 m, B at 3,400 m. */
+  get track() { return TRACKS.reduce((a, b) => (Math.abs(b - this.p.y) < Math.abs(a - this.p.y) ? b : a)); }
+  inTunnel() { return this.p.y > this.track - 5 && this.p.y < this.track + 0.5; }
   private railway() {
-    if (this.trainClock >= DT || Math.abs(this.p.y - TRACK) > 40) return;
+    if (this.trainClock >= DT || Math.abs(this.p.y - this.track) > 40) return;
     this.trainAt = this.p.x;
     this.emit({ e: 'horn' });
     this.say('horn');
   }
-  /** The train fills your air. It only stops where you have been. */
-  ride(to: 'ship' | 'quarters' | 'hive' | 'graves') {
+  /** The train fills your air and your battery. It only stops where you have been. */
+  ride(to: 'ship' | 'quarters' | 'hive' | 'graves' | 'copy' | 'reactor' | 'lineB') {
     if (to === 'ship') this.goHome();
+    else if (to === 'lineB') this.jump(SHIP_X, TRACKS[1]);
     else { const r = this.world.rooms[to]; this.jump(r.x + r.w / 2 - 3, r.y + r.h); }
     this.p.oxygen = this.maxOxygen;
+    this.p.power = this.maxPower;
   }
   buyTicket(): boolean {
     if (this.p.ticket || this.p.credits < 500) return false;
@@ -266,7 +285,12 @@ export class Game {
       if (dir && dir !== this.wrap.last) { this.wrap.last = dir; this.wrap.shakes++; }
     }
     if (dir) this.face = dir;
-    this.wet = w.get(Math.floor(p.x), Math.floor(p.y - 0.9)) === BRINE;
+    const under = w.get(Math.floor(p.x), Math.floor(p.y - 0.9)), feet = w.get(Math.floor(p.x), Math.floor(p.y - 0.1));
+    this.wet = under === BRINE || under === LAVA;
+    this.warm = Math.max(0, this.warm - DT);
+    this.cool = Math.max(0, this.cool - DT);
+    if ((under === LAVA || feet === LAVA) && p.look.m !== 'hat') { this.say('lava'); this.warm = 3; if (this.safe <= 0) { this.emit({ e: 'sizzle' }); this.hurt(); this.safe = 2.6; this.vy = -13; this.shore = this.findShore(); this.toShore = 1.1; } }
+    this.toShore = Math.max(0, this.toShore - DT);
     const wall = (s: number) => this.box(p.x + s * 0.06, p.y - 0.02);
     const drag = (p.look.d === 'diver' && !this.wet ? 0.85 : 1) * (p.look.d === 'weaver' ? 0.92 : 1) * (this.wet && p.look.d !== 'diver' ? 0.65 : 1) * (this.slow > 0 || this.wrap ? 0.4 : 1) * (this.p.returned < WORKERS && p.y > WALL && w.inHive(p.x, p.y - 1) ? 0.55 : 1);
     const shaft = p.y > WALL && this.flip <= 0 && w.lifts.some((l) => Math.abs(l.x + 0.5 - p.x) < 0.9 && p.y > l.y0 + 1.9 && p.y < l.y1 + 0.2);
@@ -297,7 +321,7 @@ export class Game {
 
     // sideways
     const speed = 6.5 * drag;
-    const target = this.dig.dir ? 0 : dir * speed;
+    const target = this.dig.dir ? 0 : this.toShore > 0 && !dir ? this.shore * 7.5 : dir * speed;
     this.vx += Math.max(-0.9, Math.min(0.9, target - this.vx));
     if (this.dig.dir === 'down' || this.dig.dir === 'up') this.vx = Math.max(-3, Math.min(3, (mid - p.x) * 10));
 
@@ -339,6 +363,13 @@ export class Game {
     if (this.ground) this.hover = Math.min(4, this.hover + DT * 2);
   }
 
+  private shore = 1; private toShore = 0;
+  /** The closer side of the lava pool: 1 is right, -1 is left. */
+  private findShore(): number {
+    const y = Math.floor(this.p.y - 0.1), x = Math.floor(this.p.x);
+    for (let d = 1; d < 30; d++) for (const s of [1, -1]) if (this.world.get(x + s * d, y) !== LAVA && this.world.get(x + s * d, y) !== AIR) return s;
+    return 1;
+  }
   private onIce = false;
   /** Mushroom caps and jump pads throw the machine up, spore vents lift it, and a frozen creature is a step. */
   private springs(i: Input) {
@@ -391,13 +422,16 @@ export class Game {
   }
 
   private hovering(i: Input) { return this.p.parts.jets >= 2 && i.up && i.down && !this.ground && this.hover > 0 && this.p.power > 0; }
-  private use(perSecond: number) { if (this.has('power')) this.p.power = Math.max(0, this.p.power - perSecond * DT); }
+  private use(perSecond: number) { if (this.has('power')) this.p.power = Math.max(0, this.p.power - perSecond * DT * (this.p.look.m === 'hat' ? 1.1 : 1)); }
 
   hardness(x: number, y: number): number {
     const t = this.world.get(x, y);
     if (t === PLATE || t === DOOR) return 99;
     if (y >= BOTTOM) return 99;
     if (y >= WALL && y < WALL + 9) return this.p.lining ? 5 : 99;
+    if (y >= FURNACE && y < FURNACE + 9) return this.p.boron ? 6 : 99;
+    if (y >= BOTTOM - 34 && y < BOTTOM - 31 && !this.p.arch) return 99; // his padlock, across the whole deck
+    if (y >= FURNACE) return t === CLOUD || this.world.inStorm(x, y) ? 4 : 6;
     if (y >= WALL) return t === WAX || this.world.inHive(x, y) ? 3 : 5;
     if (t === PRESS) return this.p.ribs && this.p.fish && x >= 0 && x < W && y < WALL ? 3 : 99;
     if (isSoft(t)) return 1;
@@ -412,12 +446,13 @@ export class Game {
       const soft = d.cells.filter(([x, y]) => this.hardness(x, y) <= L + 1);
       if (!soft.length || d.dir !== 'side') {
         d.k = 0;
-        if ((this.hint -= DT) <= 0) { this.hint = 0.5; this.emit({ e: 'clink', x: d.cells[0][0] + 0.5, y: d.cells[0][1] + 0.5 }); if (this.world.get(d.cells[0][0], d.cells[0][1]) === DEAD) { if (this.time > this.warned + 14) { this.warned = this.time; this.say('gate', false); } } else if (this.world.get(d.cells[0][0], d.cells[0][1]) === PRESS && d.cells[0][1] < WALL && d.cells[0][0] > 0 && d.cells[0][0] < W - 1) { if (this.time > this.warned + 14) { this.warned = this.time; this.say(this.p.fish ? 'crush' : 'fishFirst', false); } } else if (d.cells[0][1] >= WALL && d.cells[0][1] < WALL + 9 && !this.p.lining) { if (this.time > this.warned + 14) { this.warned = this.time; this.say('lining', false); } } else if (d.cells[0][1] >= WALL && hard < 99) this.say('hard4'); else if (hard < 99) this.say(this.zone === 3 ? 'hard3' : 'hard'); }
+        if ((this.hint -= DT) <= 0) { this.hint = 0.5; this.emit({ e: 'clink', x: d.cells[0][0] + 0.5, y: d.cells[0][1] + 0.5 }); if (this.world.get(d.cells[0][0], d.cells[0][1]) === DEAD) { if (this.time > this.warned + 14) { this.warned = this.time; this.say('gate', false); } } else if (this.world.get(d.cells[0][0], d.cells[0][1]) === PRESS && d.cells[0][1] < WALL && d.cells[0][0] > 0 && d.cells[0][0] < W - 1) { if (this.time > this.warned + 14) { this.warned = this.time; this.say(this.p.fish ? 'crush' : 'fishFirst', false); } } else if (d.cells[0][1] >= WALL && d.cells[0][1] < WALL + 9 && !this.p.lining) { if (this.time > this.warned + 14) { this.warned = this.time; this.say('lining', false); } } else if (d.cells[0][1] >= FURNACE && d.cells[0][1] < FURNACE + 9 && !this.p.boron) { if (this.time > this.warned + 14) { this.warned = this.time; this.say('boron', false); } } else if (d.cells[0][1] >= BOTTOM - 34 && d.cells[0][1] < BOTTOM - 31 && !this.p.arch) { if (this.time > this.warned + 14) { this.warned = this.time; this.say('archFirst', false); } } else if (d.cells[0][1] >= FURNACE && hard < 99) this.say('hard5'); else if (d.cells[0][1] >= WALL && hard < 99) this.say('hard4'); else if (hard < 99) this.say(this.zone === 3 ? 'hard3' : 'hard'); }
         if (!soft.length) return;
         if (d.dir !== 'side') return;
       }
       d.cells = soft;
     }
+    this.warm = 3;
     const cold = this.freeze > 0 ? 1.6 : 1;
     d.k += DT / ((0.27 * (1 + 0.3 * (Math.min(hard, L + 1) - 1)) * cold) / (1 + 0.45 * (L - 1)));
     this.use(DRAW.drill);
@@ -439,6 +474,7 @@ export class Game {
     if (id === POD) return this.pod(x, y);
     if (id === ID['Crew log'] && this.p.logs < LOGS.length) { this.p.logs++; this.emit({ e: 'log', n: this.p.logs - 1 }); return; }
     this.emit({ e: 'ore', x: x + 0.5, y: y + 0.5, id });
+    if (id === ID['Solid lightning'] && w.inStorm(x, y)) this.unfreeze(x, y);
     if (!this.take(id)) this.loose.push({ x: x + 0.5, y: y + 0.6, vy: -3, id });
     if (id === ID['Methane ice'] && this.p.mood === 'warm' && hash(x, y, this.p.trips) < 0.3) this.boom(x + 0.5, y + 0.5);
   }
@@ -467,6 +503,22 @@ export class Game {
     }
   }
 
+  /** Take enough from each of the six bolts, and the storm remembers what it was doing. */
+  private unfreeze(x: number, y: number) {
+    const p = this.p, k = this.world.storm.bolts.findIndex((b) => b.some(([a, c]) => a === x && c === y));
+    if (k < 0 || p.storm) return;
+    p.bolts[k]++;
+    const done = p.bolts.filter((n) => n >= 3).length;
+    if (done >= 4) this.say('storm4');
+    if (done >= 6) { p.storm = true; this.say('stormOn'); this.emit({ e: 'thud' }); }
+  }
+  private lightning() {
+    const p = this.p;
+    if (p.storm && p.y > FURNACE && this.world.inStorm(p.x, p.y - 1) && Math.floor(this.time * 1.1) !== Math.floor((this.time - DT) * 1.1)) this.strikes.push({ x: p.x + (hash(Math.floor(this.time * 7), 1) - 0.5) * 9 + this.vx * 0.5, y: p.y, t: 0.9 });
+    for (const s of this.strikes) if ((s.t -= DT) <= 0) { this.emit({ e: 'strike', x: s.x, y: s.y }); if (Math.abs(s.x - p.x) < this.hw + 0.5) this.hurt(s); }
+    this.strikes = this.strikes.filter((s) => s.t > 0);
+  }
+
   /** Uses one piece from the cargo hold. Returns what happened, or null when it would be wasted. */
   eat(id: number): string | null {
     const p = this.p, n = ITEMS[id].name, long = p.look.d === 'witch' ? 2 : 1;
@@ -487,6 +539,9 @@ export class Game {
     if (n === 'Amber wax' && p.hull < this.maxHull) { p.hull = Math.min(this.maxHull, p.hull + 2); out = 'The wax ran into the dents and went hard. It smells of summer.'; }
     if (n === 'Royal jelly' && (p.hull < this.maxHull || p.oxygen < this.maxOxygen - 60)) { p.hull = this.maxHull; p.oxygen = this.maxOxygen; out = 'Royal jelly. For a moment you feel you own the place.'; }
     if (n === 'Singing comb') { const near = this.foes.filter((f) => !f.calm && !BOSSES.includes(f.kind) && Math.hypot(f.x - p.x, f.y - p.y) < 16); if (near.length) { for (const f of near) f.frozen = 8; out = 'The comb sings. Everybody stops to listen.'; } }
+    if (n === 'Solid lightning' && p.power < this.maxPower - 40) { p.power = this.maxPower; out = 'The whole battery, at once. Your hair is standing up, and so is the machine\'s.'; }
+    if (n === 'Hanging rain') { this.cool = 60 * long; out = `It rains on you, and only on you, for ${60 * long} seconds. The slimes cannot see you.`; }
+    if (n === 'Thunder in a jar') { this.safe = Math.max(this.safe, 0.5); this.boom(p.x, p.y - 0.9, 3.6); out = 'You opened the jar. It said what it had to say.'; }
     if (out && !--p.cargo[id]) delete p.cargo[id];
     if (out) this.emit({ e: 'click' });
     return out;
@@ -527,9 +582,11 @@ export class Game {
     }
     if (p.y > 3 && !p.tripOn) this.depart();
     const room = this.world.inRoom(p.x, p.y - 0.5);
-    if ((p.camp && room === 'camp') || (p.words.length >= 3 && room === 'murmur') || (p.quarters && room === 'quarters')) { this.rest(); return; }
+    if ((p.camp && room === 'camp') || (p.words.length >= 3 && room === 'murmur') || (p.quarters && room === 'quarters') || (p.reactor && room === 'reactor')) { this.rest(); if (p.badges && room === 'quarters' && !p.soup) { p.soup = true; this.rest(); } return; }
     if (p.look.m === 'cap' && !p.healed && this.has('hull') && p.hull < this.maxHull && this.safe <= 0 && hash(Math.floor(this.time), 3) < 0.1) { p.healed = true; p.hull++; this.emit({ e: 'note', text: 'The Toadstool grew over a dent. One hit repaired.' }); }
+    if (p.reactor && this.zone === 5) p.power = Math.min(this.maxPower, p.power + 0.45 * DT); // the Quiet Reactor feeds the whole furnace
     this.use(DRAW.idle + this.heatDraw);
+    if (p.parts.hull >= 3 && this.has('hull') && p.hull < this.maxHull && Math.floor(this.time / 40) !== Math.floor((this.time - DT) / 40)) p.hull++;
     if (this.has('rad') && Math.floor(this.time * 6) !== Math.floor((this.time - DT) * 6)) {
       let hot = 0;
       for (let y = -4; y <= 2; y++) for (let x = -3; x <= 3; x++) if (this.world.get(Math.floor(p.x) + x, Math.floor(p.y) + y) === HOT) hot++;
@@ -584,9 +641,14 @@ export class Game {
     this.p.power -= 2;
     let best = 0;
     this.scan = null;
-    const px = Math.floor(this.p.x), py = Math.floor(this.p.y);
-    for (let y = Math.max(1, py - 24); y < Math.min(BOTTOM, py + 24); y++) {
-      for (let x = Math.max(0, px - 24); x < Math.min(W, px + 24); x++) {
+    const px = Math.floor(this.p.x), py = Math.floor(this.p.y), R = this.p.parts.scanner > 1 ? 40 : 24;
+    this.hint2 = null;
+    if (R > 24) {
+      const rooms = [...Object.values(this.world.rooms), ...this.world.cabins].map((r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })).filter((r) => !this.explored[(Math.floor(r.y) >> 2) * (W / 4) + (Math.floor(r.x) >> 2)] && Math.hypot(r.x - px, r.y - py) < 90);
+      this.hint2 = rooms.sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0] ?? null;
+    }
+    for (let y = Math.max(1, py - R); y < Math.min(BOTTOM, py + R); y++) {
+      for (let x = Math.max(0, px - R); x < Math.min(W, px + R); x++) {
         const t = this.world.get(x, y);
         if (!isOre(t) || t - ORE === POD) continue;
         const v = ITEMS[t - ORE].price / (12 + Math.hypot(x - px, y - py));
@@ -630,7 +692,7 @@ export class Game {
     const deep = tunnels.sort((a, b) => b[0] - a[0]).slice(0, Math.ceil(tunnels.length / 2)), at = deep[Math.floor(r(1) * deep.length)][0];
     const cx = Math.max(6, Math.min(W - 7, (at % W) + (r(2) < 0.5 ? -7 : 7))), cy = (at / W) | 0, z = w.zone(cx, cy);
     const good = ITEMS.map((it, k) => ({ it, k })).filter(({ it, k }) => it.zones.includes(z) && k !== POD && it.name !== 'Seed core').sort((a, b) => b.it.price - a.it.price)[Math.floor(r(3) * 3)];
-    for (let y = -2; y <= 2; y++) for (let x = -3; x <= 3; x++) if (Math.hypot(x * 0.7, y) < 2.1 && [ROCK, DECK].includes(w.get(cx + x, cy + y))) w.set(cx + x, cy + y, ORE + good.k);
+    for (let y = -2; y <= 2; y++) for (let x = -3; x <= 3; x++) if (Math.hypot(x * 0.7, y) < 2.1 && [ROCK, DECK, RED].includes(w.get(cx + x, cy + y))) w.set(cx + x, cy + y, ORE + good.k);
   }
 
   die(why: string) {
@@ -659,11 +721,11 @@ export class Game {
   }
   jump(x: number, y: number) {
     this.p.x = x; this.p.y = y; this.vx = this.vy = 0; this.wrap = null; this.dig = { dir: null, k: 0, cells: [] };
-    this.foes = []; this.shots = []; this.ice = []; this.fight = false; this.gasp = 0; this.freeze = 0; this.slow = 0; this.scan = null; this.bolts = []; this.tiny = 0; this.flip = 0;
+    this.foes = []; this.shots = []; this.ice = []; this.fight = false; this.gasp = 0; this.freeze = 0; this.slow = 0; this.scan = null; this.bolts = []; this.tiny = 0; this.flip = 0; this.strikes = []; this.cool = 0; this.hint2 = null;
     this.reveal();
   }
   /** The lift between the ship and Camp Tallow, and the root that Murmur grew. */
-  lift(to: 'camp' | 'murmur' | 'quarters' | 'ship' = this.docked ? 'camp' : 'ship') {
+  lift(to: 'camp' | 'murmur' | 'quarters' | 'reactor' | 'ship' = this.docked ? 'camp' : 'ship') {
     if (to === 'ship') return this.goHome();
     const c = this.world.rooms[to], start = this.docked;
     this.jump(c.x + c.w / 2 - 2, c.y + c.h);
@@ -703,12 +765,30 @@ export class Game {
     if (y > WALL - 5 && !p.said.includes('deck')) { this.say('deck'); this.emit({ e: 'end', at: 'deck' }); }
     if (z === 4 && y > WALL + 10) {
       this.say('z4');
-      if (y > TRACK - 40 && y < TRACK + 20) this.say('rails');
+      if (y > TRACKS[0] - 40 && y < TRACKS[0] + 20) this.say('rails');
       if (this.world.inHive(p.x, y - 1)) this.say('hive');
-      if (y > BOTTOM - 5 && !p.said.includes('bell')) { this.say('bell'); this.emit({ e: 'end', at: 'bell' }); }
+      if (y > FURNACE - 5 && !p.said.includes('bell')) { this.say('bell'); this.emit({ e: 'end', at: 'bell' }); }
+    }
+    if (z === 5 && y > FURNACE + 10) {
+      this.say('z5');
+      if (this.world.inStorm(p.x, y - 1)) this.say('frozen');
+      if (y > TRACKS[1] - 30 && y < TRACKS[1] + 12) this.say('lineB');
+      if (y > BOTTOM - 40 && !p.arch) this.say('archFirst');
+      if (y > BOTTOM - 6 && p.arch && !p.said.includes('glass')) { this.say('glass'); this.emit({ e: 'end', at: 'glass' }); }
     }
     p.record = Math.max(p.record, this.depth);
     const room = this.world.inRoom(p.x, y - 0.5);
+    if (room === 'reactor' && !p.reactor && !this.foes.some((f) => f.kind === 'slime' && Math.abs(f.x - p.x) < 20) && !this.met.has('slime')) {
+      this.met.add('slime');
+      const r = this.world.rooms.reactor;
+      for (const x of [r.x + 3, r.x + r.w - 3]) this.foes.push({ kind: 'slime', x, y: r.y + r.h, vx: 0, vy: 0, hp: FOES.slime.hp, mode: 'walk', t: 1, flip: false, home: 0, hurt: 0 });
+    }
+    if (room === 'arch' && !p.arch && !this.foes.some((f) => f.kind === 'arch')) {
+      const r = this.world.rooms.arch;
+      this.foes = this.foes.filter((f) => BOSSES.includes(f.kind));
+      this.foes.push({ kind: 'arch', x: r.x + r.w / 2, y: r.y + 7.5, vx: 0, vy: 0, hp: FOES.arch.hp, mode: 'sit', t: 0, flip: true, home: 0, hurt: 0, calm: true });
+      if (!this.met.has('arch')) { this.met.add('arch'); this.emit({ e: 'boss', kind: 'arch', what: 'meet' }); }
+    }
     if ((room === 'bertha' || room === 'truffle') && !this.foes.some((f) => f.kind === room)) {
       const r = this.world.rooms[room], bx = p.x < r.x + r.w / 2 ? r.x + r.w - 5 : r.x + 5;
       this.foes.push({ kind: room, x: bx, y: r.y + r.h, vx: 0, vy: 0, hp: FOES[room].hp, mode: 'sit', t: 0, flip: bx > p.x, home: 0, hurt: 0, calm: true });
@@ -771,6 +851,8 @@ export class Game {
     this.p.power -= power;
     const a = this.aimAt(i), ox = this.p.x + a.x * 1.3, oy = this.p.y - 1.1 + a.y;
     this.emit({ e: 'shot', w: id });
+    this.warm = 3;
+    if (id === 'plasma') this.lance(ox, oy, a);
     if (id === 'flare') this.shots.push({ kind: 'flare', x: ox, y: oy, vx: a.x * 15, vy: a.y * 15 - 3, t: 10, stuck: false });
     if (id === 'rivet') this.shots.push({ kind: 'rivet', x: ox, y: oy, vx: a.x * 28, vy: a.y * 28, t: 0.8, stuck: false });
     if (id === 'frost') for (const d of [-0.22, 0, 0.22]) this.shots.push({ kind: 'frost', x: ox, y: oy, vx: (a.x - a.y * d) * 13, vy: (a.y + a.x * d) * 13, t: 0.42, stuck: false });
@@ -789,6 +871,16 @@ export class Game {
       if (pts.length === 1) pts.push(at);
       this.emit({ e: 'arc', pts });
     }
+  }
+
+  /** The plasma lance does not care about walls. */
+  private lance(ox: number, oy: number, a: { x: number; y: number }) {
+    const end = { x: ox + a.x * 16, y: oy + a.y * 16 };
+    for (const f of [...this.foes]) {
+      const fx = f.x - ox, fy = f.y - FOES[f.kind].h / 2 - oy, along = fx * a.x + fy * a.y;
+      if (!f.calm && along > 0 && along < 16 && Math.abs(fx * a.y - fy * a.x) < FOES[f.kind].w / 2 + 0.6) this.strike(f, this.dmg('plasma'));
+    }
+    this.emit({ e: 'beam', pts: [{ x: ox, y: oy }, end] });
   }
 
   /** The magnet hook: the first thing in line comes to you, ore or enemy. */
@@ -818,15 +910,21 @@ export class Game {
     }
     if (f.calm) return;
     if (f.kind === 'oldfish' && f.mode !== 'stuck') { this.emit({ e: 'clink', x: f.x, y: f.y - 1 }); return; } // only when it lies on the shore
+    if (f.kind === 'arch') { // each pulled rod opens him up for one third of his patience
+      const floor = FOES.arch.hp * (1 - f.home / 3);
+      if (f.hp <= floor) { this.emit({ e: 'clink', x: f.x, y: f.y - 1.5 }); return; }
+      dmg = Math.min(dmg, f.hp - floor);
+    }
     f.hp -= dmg;
     f.hurt = 0.15;
-    if (f.mode === 'cast') { f.mode = 'stun'; f.t = 1.3; this.emit({ e: 'puff', x: f.x, y: f.y - 1 }); }
+    if (f.mode === 'cast' && f.kind !== 'arch') { f.mode = 'stun'; f.t = 1.3; this.emit({ e: 'puff', x: f.x, y: f.y - 1 }); }
     if (f.kind === 'oldfish') this.p.fishHp = Math.max(1, f.hp); // its bruises stay
     if (f.hp > 0) return;
     if (BOSSES.includes(f.kind)) return this.win(f);
     if (this.wrap?.foe === f) this.wrap = null;
     this.emit({ e: 'puff', x: f.x, y: f.y - 0.4, big: true });
     this.foes = this.foes.filter((q) => q !== f);
+    if (f.kind === 'slime') for (const s of [-1, 1]) this.foes.push({ kind: 'slimelet', x: f.x + s * 0.3, y: f.y, vx: s * 5, vy: -6, hp: FOES.slimelet.hp, mode: 'stun', t: 0.7, flip: s < 0, home: s, hurt: 0 });
   }
 
   /** Nobody dies here. They sit down, or leave. */
@@ -838,6 +936,7 @@ export class Game {
     Object.assign(f, { calm: true, mode: 'sit', hp: FOES[f.kind].hp, vx: 0 });
     if (f.kind === 'bertha') { p.bertha = 'friend'; this.unlock('spider'); }
     if (f.kind === 'truffle') { p.truffle = 'friend'; this.unlock('cap'); if (!this.take(ID['Truffle heart'])) p.store[ID['Truffle heart']] = (p.store[ID['Truffle heart']] ?? 0) + 1; }
+    if (f.kind === 'arch') { p.arch = true; this.pay(8000); this.unlock('hat'); }
     if (f.kind === 'oldfish') {
       p.fish = true;
       this.foes = [];
@@ -850,12 +949,13 @@ export class Game {
     this.emit({ e: 'boss', kind: f.kind, what: 'beaten' });
   }
 
-  boom(x: number, y: number) {
+  boom(x: number, y: number, size = 2.4) {
     this.emit({ e: 'boom', x, y });
-    for (let cy = Math.floor(y) - 2; cy <= y + 2; cy++) {
-      for (let cx = Math.floor(x) - 2; cx <= x + 2; cx++) {
+    const R = Math.ceil(size);
+    for (let cy = Math.floor(y) - R; cy <= y + R; cy++) {
+      for (let cx = Math.floor(x) - R; cx <= x + R; cx++) {
         const t = this.world.get(cx, cy);
-        if (Math.hypot(cx + 0.5 - x, cy + 0.5 - y) > 2.4 || !isSolid(t) || this.hardness(cx, cy) > 3) continue;
+        if (Math.hypot(cx + 0.5 - x, cy + 0.5 - y) > size || !isSolid(t) || this.hardness(cx, cy) > (size > 3 ? 7 : 3)) continue;
         this.world.dig(cx, cy);
         this.emit({ e: 'dug', x: cx, y: cy, t });
         if (isOre(t) && t - ORE !== POD) this.loose.push({ x: cx + 0.5, y: cy + 0.6, vy: -3, id: t - ORE });
@@ -895,12 +995,14 @@ export class Game {
         if (y < 5 || x < 0 || this.seen.has(key)) continue;
         this.seen.add(key);
         const z = this.world.zone(x * 12 + 6, y * 12 + 6), r = (n: number) => hash(key, n, p.seed + p.trips);
-        const many = z === 1 ? (p.mood === 'spiders' ? 3 : r(0) < 0.55 ? 1 : 0) : r(0) < [0.55, 0, 0.34, this.world.biome[3] === 2 ? 0.22 : 0.34, 0.42][z] ? 1 : 0;
+        const many = z === 1 ? (p.mood === 'spiders' ? 3 : r(0) < 0.55 ? 1 : 0) : r(0) < [0.55, 0, 0.34, this.world.biome[3] === 2 ? 0.22 : 0.34, 0.42, 0.42][z] ? 1 : 0;
         if ((z === 3 && y * 12 > WALL - 14) || y * 12 > BOTTOM - 14) continue;
+        if (z === 5 && this.world.inStorm(x * 12 + 6, y * 12 + 6)) continue;
+        if (z === 5 && r(1) < 0.16) this.place('sorcerer', x * 12, y * 12, (k) => r(600 + k));
         if (z === 4 && this.world.inHive(x * 12 + 6, y * 12 + 6)) { for (let n = 0; n < 2; n++) this.place('bee', x * 12, y * 12, (k) => r(300 + n * 40 + k)); continue; }
         if (z === 4 && r(2) < 0.14 && p.bees + p.returned < WORKERS) this.place('bee', x * 12, y * 12, (k) => r(400 + k));
         if (z === 4 && r(1) < 0.12) this.place('mage', x * 12, y * 12, (k) => r(500 + k));
-        for (let n = 0; n < many; n++) this.place((['crab', 'spider', 'fish', 'mage', 'sorcerer'] as const)[z], x * 12, y * 12, (k) => r(10 + n * 40 + k));
+        for (let n = 0; n < many; n++) this.place((['crab', 'spider', 'fish', 'mage', 'sorcerer', 'slime'] as const)[z], x * 12, y * 12, (k) => r(10 + n * 40 + k));
         if (z === 3 && r(1) < 0.28) for (let n = 0; n < 2; n++) this.place('capling', x * 12, y * 12, (k) => r(200 + n * 40 + k));
       }
     }
@@ -913,7 +1015,7 @@ export class Game {
       const x = x0 + Math.floor(r(k * 2) * 12), y = y0 + Math.floor(r(k * 2 + 1) * 12);
       if (w.inRoom(x, y) || Math.hypot(x - this.p.x, y - this.p.y) < 7) continue;
       const here = w.get(x, y);
-      const ok = kind === 'crab' || kind === 'mage' || kind === 'capling' || kind === 'sorcerer' ? here === AIR && w.solid(x, y + 1) : kind === 'spider' ? here === AIR && w.solid(x, y - 1) && w.get(x, y + 1) === AIR && w.get(x, y + 2) === AIR : kind === 'bee' ? here === AIR && w.get(x, y - 1) === AIR && w.get(x + 1, y) === AIR : here === BRINE && w.get(x + 1, y) === BRINE && w.get(x - 1, y) === BRINE;
+      const ok = kind === 'crab' || kind === 'mage' || kind === 'capling' || kind === 'sorcerer' || kind === 'slime' ? here === AIR && w.solid(x, y + 1) : kind === 'spider' ? here === AIR && w.solid(x, y - 1) && w.get(x, y + 1) === AIR && w.get(x, y + 2) === AIR : kind === 'bee' ? here === AIR && w.get(x, y - 1) === AIR && w.get(x + 1, y) === AIR : here === BRINE && w.get(x + 1, y) === BRINE && w.get(x - 1, y) === BRINE;
       if (!ok) continue;
       const fy = kind === 'spider' ? y + FOES.spider.h : kind === 'fish' ? y + 0.9 : y + 1;
       this.foes.push({ kind, x: x + 0.5, y: fy, vx: 0, vy: 0, hp: FOES[kind].hp, mode: kind === 'spider' ? 'hang' : kind === 'bee' && !w.inHive(x, y) ? 'lost' : 'walk', t: r(90) * 3, flip: r(91) < 0.5, home: y, hurt: 0, calm: kind === 'capling' || (kind === 'bee' && (!w.inHive(x, y) || this.p.hiveShut <= this.p.trips)) || (kind === 'spider' && this.p.look.d === 'weaver') });
@@ -937,6 +1039,8 @@ export class Game {
       else if (f.kind === 'capling') this.capling(f, dx, dist);
       else if (f.kind === 'sorcerer') this.sorcerer(f, dx, dy, dist);
       else if (f.kind === 'bee') this.bee(f, dx, dy, dist);
+      else if (f.kind === 'slime' || f.kind === 'slimelet') this.slime(f, dx, dist);
+      else if (f.kind === 'arch') this.arch(f, dx, dy);
       else if (f.kind === 'oldfish') this.oldFish(f, dx);
       else this.leaper(f, dx);
       // touching
@@ -945,8 +1049,8 @@ export class Game {
         this.bite += DT;
         if (this.bite > 0.22) { this.bite = 0; this.use(DRAW.drill); this.strike(f, DRILL_DMG); f.vx = this.face * 3; }
       }
-      if (!touch || f.calm || this.safe > 0 || !this.foes.includes(f) || f.mode === 'stun' || f.mode === 'hang' || f.mode === 'rest' || f.kind === 'mage' || f.kind === 'sorcerer' || (f.kind === 'fish' && !this.lampOn) || (f.kind === 'oldfish' && f.mode === 'stuck')) continue;
-      if (f.kind === 'spider') { this.wrap = { foe: f, shakes: 0, last: 0, t: 3 }; this.emit({ e: 'note', text: 'Wrapped! Tap left and right to shake it off.' }); } else { if (f.kind === 'crab') p.power = Math.max(0, p.power - 8); this.hurt(f); if (f.kind === 'oldfish' || f.mode === 'leap') continue; f.t = f.kind === 'fish' ? 4 : 1.4; f.mode = 'back'; }
+      if (!touch || f.calm || this.safe > 0 || !this.foes.includes(f) || f.mode === 'stun' || f.mode === 'hang' || f.mode === 'rest' || f.kind === 'mage' || f.kind === 'sorcerer' || f.kind === 'arch' || (f.kind === 'fish' && !this.lampOn) || (f.kind === 'oldfish' && f.mode === 'stuck')) continue;
+      if (f.kind === 'spider') { this.wrap = { foe: f, shakes: 0, last: 0, t: 3 }; this.emit({ e: 'note', text: 'Wrapped! Tap left and right to shake it off.' }); } else { if (f.kind === 'crab') p.power = Math.max(0, p.power - 8); this.hurt(f); if (f.kind === 'slime' || f.kind === 'slimelet') this.safe = 2.4; if (f.kind === 'oldfish' || f.mode === 'leap') continue; f.t = f.kind === 'fish' ? 4 : f.kind === 'slime' ? 2.6 : 1.4; f.mode = 'back'; }
     }
     if (this.wrap) {
       const q = this.wrap;
@@ -958,7 +1062,7 @@ export class Game {
       this.fight = false;
       this.bolts = [];
       this.foes = this.foes.filter((f) => !BOSSES.includes(f.kind));
-      const bye = { bertha: 'Bertha lets you go. She is already sweeping the floor.', truffle: 'Old Truffle is asleep again before you reach the door.', oldfish: 'The Old Fish waits. It is good at that.' };
+      const bye = { bertha: 'Bertha lets you go. She is already sweeping the floor.', truffle: 'Old Truffle is asleep again before you reach the door.', oldfish: 'The Old Fish waits. It is good at that.', arch: 'The Archsorcerer calls after you that he was winning.' };
       this.emit({ e: 'note', text: bye[(boss ?? 'oldfish') as 'bertha'] });
     }
   }
@@ -1018,7 +1122,7 @@ export class Game {
   }
 
   startFight() {
-    const f = this.foes.find((q) => q.kind === 'bertha' || q.kind === 'truffle');
+    const f = this.foes.find((q) => q.kind === 'bertha' || q.kind === 'truffle' || q.kind === 'arch');
     if (!f) return;
     Object.assign(f, { calm: false, mode: 'stalk', t: 1.4, home: 0 });
     this.fight = true;
@@ -1124,6 +1228,52 @@ export class Game {
     if (Math.abs(f.vx) > 0.2) f.flip = f.vx < 0;
   }
 
+  // ---- the Red Decks
+  /** Slimes follow heat: drilling, jets and shots. Stop for a moment, or let it rain, and they lose interest. */
+  private slime(f: Foe, dx: number, dist: number) {
+    if (f.mode === 'stun') { this.walk(f, 0); f.vx *= 0.98; if (f.t <= 0) f.mode = 'walk'; return; }
+    if (f.mode === 'back') { this.walk(f, -Math.sign(dx) * 3); if (f.t <= 0) f.mode = 'walk'; return; }
+    const small = f.kind === 'slimelet', feels = this.warm > 0 && this.cool <= 0 && dist < 13;
+    const bump = this.walk(f, feels ? Math.sign(dx) * (small ? 3.6 : 2.3) : f.flip ? -0.8 : 0.8);
+    if (f.vy === 0 && feels && f.t <= 0 && dist < 7) { f.vy = small ? -9 : -8; f.t = small ? 1 : 1.7; }
+    if (bump) { if (feels && f.vy === 0) f.vy = -9.5; else if (!feels) f.flip = !f.flip; }
+  }
+
+  /** Where the three control rods stand in his hall. Only the next one glows. */
+  rods(): { x: number; y: number }[] {
+    const r = this.world.rooms.arch;
+    return [{ x: r.x + 3.5, y: r.y + r.h }, { x: r.x + 17, y: r.y + 8 }, { x: r.x + r.w - 3.5, y: r.y + r.h }];
+  }
+  get shielded(): boolean {
+    const f = this.foes.find((q) => q.kind === 'arch');
+    return !!f && f.hp <= FOES.arch.hp * (1 - f.home / 3);
+  }
+
+  private arch(f: Foe, dx: number, dy: number) {
+    const r = this.world.rooms.arch, p = this.p, n = f.home;
+    f.flip = dx < 0;
+    if (f.calm) { f.y += (r.y + 7.5 - f.y) * 0.05; return; }
+    if (this.shielded && n < 3) {
+      const rod = this.rods()[n];
+      if (Math.abs(p.x - rod.x) < 1.7 && Math.abs(p.y - rod.y) < 2.2) { f.home++; f.mode = 'stun'; f.t = 1.5; this.bolts = []; this.emit({ e: 'rod' }); this.emit({ e: 'thud' }); return; }
+    }
+    const spots = [[5, 13], [17, 7.2], [r.w - 5, 13], [9, 6], [r.w - 9, 6]];
+    if (f.mode === 'stalk' || f.mode === 'stun') { if (f.t <= 0) { f.mode = 'glide'; f.t = 0.9; f.vx = Math.floor(hash(Math.floor(this.time * 10), n) * 5); } return; }
+    if (f.mode === 'glide') {
+      const [sx, sy] = spots[Math.max(0, Math.min(4, Math.round(f.vx)))];
+      f.x += (r.x + sx - f.x) * 0.07; f.y += (r.y + sy - f.y) * 0.07;
+      if (f.t <= 0) { f.mode = 'cast'; f.t = 1 - n * 0.15; this.emit({ e: 'cast' }); }
+      return;
+    }
+    if (f.t > 0) return;
+    const pick = Math.floor(hash(Math.floor(this.time * 10), 9) * (n > 1 ? 3 : 2)), many = 3 + n;
+    if (pick === 0) for (let k = 0; k < many; k++) { const a = Math.atan2(dy - 0.6, dx) + (k - (many - 1) / 2) * 0.26; this.bolts.push({ kind: 'spark', x: f.x, y: f.y - 1.6, vx: Math.cos(a) * 7, vy: Math.sin(a) * 7, t: 4 }); }
+    else if (pick === 1) for (let k = 0; k < many + 1; k++) this.bolts.push({ kind: 'spore', x: r.x + 3 + hash(k, Math.floor(this.time * 10)) * (r.w - 6), y: r.y + 1, vx: 0, vy: 0.5 + k * 0.1, t: 7 });
+    else if (this.foes.length < 4) for (const s of [-1, 1]) this.foes.push({ kind: 'slimelet', x: f.x + s, y: f.y, vx: s * 4, vy: -3, hp: 60, mode: 'stun', t: 0.6, flip: s < 0, home: s, hurt: 0 });
+    f.mode = 'stalk';
+    f.t = 0.9 - n * 0.2;
+  }
+
   private stepBolts() {
     for (const b of this.bolts) {
       b.t -= DT;
@@ -1217,6 +1367,11 @@ export class Game {
     if (b) return { n: b, why: 'for Camp Tallow' };
     const d = !p.lining && this.reached(2) && find(LINING);
     if (d) return { n: d, why: 'for the Lead lining' };
+    const o = !p.boron && this.reached(4) && find(BORON);
+    if (o) return { n: o, why: 'for the Boron hull' };
+    const u = !p.reactor && this.reached(5) && find(REACTOR);
+    if (u) return { n: u, why: 'for the Quiet Reactor' };
+    if (id === ID['Badge']) return { n: BADGES, why: 'for Warden Kest' };
     const q = !p.quarters && p.lining && find(QUARTERS);
     if (q) return { n: q, why: 'for Deck 9' };
     if (id === ID['Access key']) return { n: 9, why: 'for sealed cabins' };
@@ -1271,8 +1426,8 @@ export class Game {
   }
   buyWeapon(id: WeaponId): boolean {
     const g = WEAPONS[id];
-    if (this.p.owned.includes(id) || !this.reached(g.zone) || this.p.credits < this.cost(g.price)) return false;
-    this.p.credits -= this.cost(g.price);
+    if (this.p.owned.includes(id) || !this.reached(g.zone) || this.p.credits < this.cost(g.price, id)) return false;
+    this.p.credits -= this.cost(g.price, id);
     this.p.owned.push(id);
     this.p.bought++;
     const free = this.p.slots.indexOf(null);
@@ -1297,6 +1452,40 @@ export class Game {
   buildRibs(): boolean {
     if (this.p.ribs || !this.spend(RIBS, this.p.store)) return false;
     return (this.p.ribs = true);
+  }
+  buildBoron(): boolean {
+    if (this.p.boron || !this.spend(BORON, this.p.store)) return false;
+    return (this.p.boron = true);
+  }
+  /** The Quiet Reactor starts once the slimes are out and four rods are in. */
+  startReactor(): boolean {
+    if (this.p.reactor || this.slimesInReactor() || !this.spend(REACTOR, this.p.cargo)) return false;
+    return (this.p.reactor = true);
+  }
+  slimesInReactor() { return this.foes.some((f) => (f.kind === 'slime' || f.kind === 'slimelet') && this.world.inRoom(f.x, f.y - 0.3) === 'reactor'); }
+  /** Copy 17 has not tasted anything nice in a long time. */
+  treat17(): string | null {
+    const n = TASTY.find((q) => this.p.cargo[ID[q]]);
+    if (!n || this.p.friend) return null;
+    this.spend([[n, 1]], this.p.cargo);
+    this.p.friend = true;
+    return n;
+  }
+  catchAster(): boolean {
+    if (this.p.aster || !this.spend([['Superconductor', NET]], this.p.cargo)) return false;
+    return (this.p.aster = true);
+  }
+  /** Once per trip, Pilot Aster flies the whole hold up to the ship. */
+  airmail(): boolean {
+    const p = this.p;
+    if (!p.aster || p.flown === p.trips || this.docked || !Object.keys(p.cargo).length) return false;
+    p.flown = p.trips;
+    this.unload();
+    return true;
+  }
+  giveBadges(): boolean {
+    if (this.p.badges || !this.spend([['Badge', BADGES]], this.p.cargo)) return false;
+    return (this.p.badges = true);
   }
   buildLining(): boolean {
     if (this.p.lining || !this.spend(LINING, this.p.store)) return false;
@@ -1439,7 +1628,15 @@ export class Game {
     if (!p.graves) return { text: 'IRIS does not want you to look at 2,800 m', ...at('graves') };
     if (!p.truth) return { text: 'Go home and ask IRIS about the forty-one diggers', x: SHIP_X, y: 0 };
     if (!p.said.includes('bell')) return { text: 'Find the bell, below 3,000 m' };
+    if (!p.boron) return this.need(BORON) ? { text: 'Build the Boron hull in the ship workshop', x: SHIP_X, y: 0 } : { text: 'Boron hull: ' + BORON.map(([n, k]) => `${Math.min(k, got(n))} of ${k} ${n.toLowerCase()}`).join(', ') + (got('Boron crystal') < 15 ? '. Both are in Hull Nine' : '. It is in the green rock') };
+    if (p.parts.drill < 5) return { text: 'Get Drill 5, the red plating is harder than the grey', x: SHIP_X, y: 0 };
+    if (!this.reached(5)) return { text: 'Go through the furnace door at 3,000 m' };
+    if (this.fight && !p.arch) return { text: this.shielded ? 'Drive into the glowing rod' : 'His shield is off. Hit him' };
+    if (!p.said.includes('copy')) return { text: 'Somebody has a kettle on at 3,500 m', ...at('copy') };
+    if (!p.reactor) return { text: `Start the Quiet Reactor: ${Math.min(4, p.cargo[ID['Control rod']] ?? 0)} of 4 control rods on board`, ...at('reactor') };
+    if (!p.arch) return { text: 'Talk to the Archsorcerer about the bell', ...at('arch') };
+    if (!p.said.includes('glass')) return { text: 'Look at what shines below 3,900 m' };
     if (p.truffle === 'new') return { text: 'Somebody is snoring inside the Great Cap', ...at('truffle') };
-    return { text: 'Chapter three is done. Dig wherever you like' };
+    return { text: 'Chapter four is done. Dig wherever you like' };
   }
 }

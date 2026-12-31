@@ -1,7 +1,7 @@
 // A simple scripted player. It uses the same buttons and shop as a person, and proves that the game can be finished.
-import { BOTTOM, CAMP_REPAIR, FISH, ID, QUARTERS, SHIP_X, UPGRADES, W, WALL, WEAPONS, type WeaponId } from '../src/data.ts';
+import { TRACKS, BOTTOM, CAMP_REPAIR, FISH, FURNACE, ID, QUARTERS, SHIP_X, UPGRADES, W, WALL, WEAPONS, type WeaponId } from '../src/data.ts';
 import { Game, idle, newProgress, type Ev, type Input } from '../src/sim.ts';
-import { isSoft, PLATE } from '../src/world.ts';
+import { isSoft, LAVA, PLATE } from '../src/world.ts';
 
 export interface Log { minutes: number; trip: number; text: string }
 
@@ -16,6 +16,7 @@ export class Bot {
   target = 60;
   trapped = 0; stops = 0;
   private way: [number, number][] = [];
+  private goalX: number | null = null;
   private hereX = 0; private hereY = 0; private sink = 0; private loiter = 0;
   private oldX = 0; private oldY = 0;
   private stuck = 0; private lastX = 0; private lastY = 0; private shake = 0;
@@ -48,8 +49,9 @@ export class Bot {
     const p = this.g.p;
     if (this.frames % 240 === 0) { if (Math.hypot(p.x - this.oldX, p.y - this.oldY) < 1) this.way = []; this.oldX = p.x; this.oldY = p.y; }
     if (!this.way.length || this.stuck > 45) {
-      const R = this.g.world.rooms, low = p.quarters && p.y > R.quarters.y - 250, deep = low || (p.words.length >= 3 && p.y > R.murmur.y - 60), c = low ? R.quarters : deep ? R.murmur : R.camp, camp = deep || (p.camp && p.y > c.y - 40);
-      const w = this.path((x, y) => (camp ? x > c.x + 1 && x < c.x + c.w - 1 && y === c.y + c.h : y <= 0));
+      const R = this.g.world.rooms, hell = p.reactor && p.y > R.reactor.y - 450, low = hell || (p.quarters && p.y > R.quarters.y - 250), deep = low || (p.words.length >= 3 && p.y > R.murmur.y - 60), c = hell ? R.reactor : low ? R.quarters : deep ? R.murmur : R.camp, camp = deep || (p.camp && p.y > c.y - 40);
+      const line = p.ticket && p.said.includes('lineB') && !hell && p.y > TRACKS[1] - 20;
+      const w = this.path((x, y) => (line ? y === TRACKS[1] : camp ? x > c.x + 1 && x < c.x + c.w - 1 && y === c.y + c.h : y <= 0));
       if (!w) { this.trapped++; this.note(`trapped at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}`); this.g.rescue(); this.state = 'shop'; return; }
       this.way = w;
       this.stuck = 0;
@@ -79,22 +81,29 @@ export class Bot {
     if (this.state === 'shop') { this.state = 'walk'; this.way = []; this.shop(); }
     const steer = (x: number) => { if (p.x < x - 0.12) i.right = true; else if (p.x > x + 0.12) i.left = true; };
     if (this.state === 'walk') {
+      if (p.y > FURNACE && (this.lavaAhead() || this.lavaBelow())) i.up = true;
       if (Math.abs(p.x - this.shaft) < 0.4) this.state = 'down';
       else { steer(this.shaft); if (this.stuck > 90) i.up = true; }
     } else if (this.state === 'down') {
       i.down = true;
-      if (g.ground && g.dig.cells.some(([x, y]) => g.world.get(x, y) === PLATE || (p.y > WALL + 9 && g.hardness(x, y) === 99)) && p.y < BOTTOM - 2 && !(p.y > WALL - 2 && p.y < WALL && !p.lining)) { this.shaft += 9; this.state = 'walk'; } // the metal floor of a room
+      if (p.y > FURNACE - 12 && this.lavaBelow()) { // step aside, on a floor if there is one
+        if (g.ground) { this.shaft = this.dryColumn(p.x, p.y, p.y + 30, 22); this.state = 'walk'; } else i.down = false;
+        if (!g.ground && g.vy > 4) i.up = true;
+      }
+      if (g.ground && g.dig.cells.some(([x, y]) => g.world.get(x, y) === PLATE || (p.y > WALL + 9 && g.hardness(x, y) === 99 && p.y < BOTTOM - 36)) && p.y < BOTTOM - 2 && !(p.y > WALL - 2 && p.y < WALL && !p.lining) && !(p.y > FURNACE - 2 && p.y < FURNACE && !p.boron) && !(p.y >= this.target - 1 && g.world.inRoom(p.x, p.y - 0.5))) { this.shaft += 9; this.state = 'walk'; } // the metal floor of a room
       else if (this.mustLeave()) this.state = 'home';
-      else if (p.y >= this.target) { this.state = 'side'; const c = g.world.rooms.camp; if (Math.abs(p.y - c.y - 5) < 1) this.dir = c.x + 6 > p.x ? 1 : -1; }
+      else if (p.y >= this.target) { this.state = 'side'; const c = g.world.rooms.camp; if (Math.abs(p.y - c.y - 5) < 1) this.dir = c.x + 6 > p.x ? 1 : -1; if (this.goalX !== null && p.y > FURNACE) this.dir = this.goalX > p.x ? 1 : -1; }
       if (Math.abs(p.x - this.shaft) > 1.2) { i.down = false; steer(this.shaft); }
     } else if (this.state === 'side') {
+      if (this.goalX !== null && p.y > FURNACE && p.y > this.target + 0.5) i.up = true; // back up to the level of the room
+      if (p.y > FURNACE && (this.lavaAhead(this.dir) || this.lavaBelow())) i.up = true;
       if (this.dir > 0) i.right = true; else i.left = true;
-      if (this.mustLeave() || Math.abs(p.x - this.shaft) > 45) this.state = 'home';
+      if (this.mustLeave() || Math.abs(p.x - this.shaft) > (p.y > FURNACE ? 70 : 45)) this.state = 'home';
     } else if (this.state === 'home') {
-      if ((p.camp && g.near === 'camp') || (g.near === 'murmur' && p.words.length >= 5) || (g.near === 'quarters' && p.quarters)) { g.lift('ship'); this.state = 'shop'; } else if (g.near === 'murmur') { // rest here and carry on
+      if (p.ticket && Math.abs(p.y - TRACKS[1]) < 0.6 && !p.reactor) { this.way = []; if (g.near === 'train') { g.ride('ship'); this.state = 'shop'; } } else if ((p.camp && g.near === 'camp') || (g.near === 'murmur' && p.words.length >= 5) || (g.near === 'quarters' && p.quarters) || (g.near === 'reactor' && p.reactor)) { g.lift('ship'); this.state = 'shop'; } else if (g.near === 'murmur') { // rest here and carry on
         this.dir = -this.dir;
         this.shaft = Math.round(p.x) + 13 * this.dir;
-        this.target = p.lining && p.parts.drill >= 4 ? BOTTOM - 1 : p.said.includes('deck') ? 1980 : Math.min(WALL - 1, Math.max(p.record, 1800) + 60);
+        this.target = p.lining && p.parts.drill >= 4 ? FURNACE - 1 : p.said.includes('deck') ? 1980 : Math.min(WALL - 1, Math.max(p.record, 1800) + 60);
         this.way = [];
         this.state = 'walk';
       } else if (p.y < 0.2) { steer(SHIP_X); if (g.docked) this.state = 'shop'; } else {
@@ -105,8 +114,12 @@ export class Bot {
     // floating over a vent or bouncing on a mushroom gets nowhere: hold down for a moment, then turn back
     if (this.frames % 420 === 0) { if (Math.hypot(p.x - this.hereX, p.y - this.hereY) < 5 && p.y > 2) { this.sink = 90; this.way = []; if (this.state === 'side' && ++this.loiter > 1) { this.state = 'home'; this.loiter = 0; } } else this.loiter = 0; this.hereX = p.x; this.hereY = p.y; }
     if (this.sink > 0) { this.sink--; if (p.y > 1400) { i.up = false; i.down = true; } }
-    if (g.fight) this.fishing(i);
+    if (p.y > FURNACE && g.world.get(Math.floor(p.x), Math.floor(p.y - 0.1)) === LAVA) this.sizzle = 60;
+    if (this.sizzle > 0) { this.sizzle--; Object.assign(i, idle()); this.way = []; if (this.sizzle === 1 && this.state === 'down') { this.shaft = this.dryColumn(p.x, p.y, p.y + 30, 16); this.state = 'walk'; } }
+    if (g.fight) { if (g.foes.some((f) => f.kind === 'arch')) this.duel(i); else this.fishing(i); }
     if (p.quarters !== true && g.world.inRoom(p.x, p.y - 0.5) === 'quarters' && g.repairQuarters()) this.note('repaired Deck 9');
+    if (g.near === 'reactor' && !p.reactor && g.startReactor()) this.note('started the Quiet Reactor');
+    if (g.near === 'arch' && !p.arch) { if (p.parts.hull >= 3 && p.hull > 5 && p.power > 330) g.startFight(); else if (this.state !== 'home') this.state = 'home'; }
     if (g.near === 'murmur') for (const k of Object.keys(p.cargo)) if (g.teach(+k)) this.note(`Murmur learned word ${p.words.length}`);
     // shake spiders off, shoot what is close
     if (g.wrap) { this.shake++; i.left = this.shake % 16 < 8; i.right = !i.left; i.down = i.up = false; }
@@ -118,6 +131,52 @@ export class Bot {
     this.stuck = Math.hypot(p.x - this.lastX, p.y - this.lastY) < 0.01 ? this.stuck + 1 : 0;
     this.lastX = p.x; this.lastY = p.y;
     if (this.stuck > 60 * 12) { this.note(`stuck at ${p.x.toFixed(1)}, ${p.y.toFixed(1)} while ${this.state}`); this.stuck = 0; this.stops++; if (this.state === 'home') g.rescue(); this.way = []; this.state = this.state === 'home' ? 'shop' : 'home'; }
+  }
+
+  private sizzle = 0;
+  /** The column near x with the least lava on the way down, the way a careful player picks a spot. */
+  private dryColumn(x: number, y0: number, y1: number, spread: number): number {
+    const w = this.g.world;
+    let best = x, bad = 1e9;
+    for (let c = Math.round(x) - spread; c <= x + spread; c += 2) {
+      let n = Math.abs(c - x) * 0.02 + ((this.g.p.trips * 7 + c) % 5) * 0.1;
+      for (let y = Math.max(FURNACE, Math.floor(y0)); y < y1; y++) for (const k of [-3, -1, 0, 2]) if (w.get(c + k, y) === LAVA) n++;
+      if (n < bad) { bad = n; best = c; }
+    }
+    return best;
+  }
+  private lavaAhead(s = Math.sign(this.shaft - this.g.p.x)): boolean {
+    const g = this.g, y = Math.floor(g.p.y);
+    for (let d = 1; d < 5; d++) for (let k = 0; k < 3; k++) if (g.world.get(Math.floor(g.p.x + s * d), y + k) === LAVA) return true;
+    return false;
+  }
+  private lavaBelow(): boolean {
+    const g = this.g, w = g.world, x = Math.round(g.p.x), y = Math.floor(g.p.y);
+    for (let d = 0; d < 9; d++) for (let k = -2; k < 2; k++) { if (w.get(x + k, y + d) === LAVA) return true; }
+    return false;
+  }
+
+  /** Drive into the glowing rod, then keep moving and shoot. */
+  duel(i: Input) {
+    const g = this.g, p = g.p, f = g.foes.find((q) => q.kind === 'arch')!, r = g.world.rooms.arch;
+    Object.assign(i, idle());
+    const go = (x: number, y: number) => {
+      if (p.x < x - 0.4) i.right = true; else if (p.x > x + 0.4) i.left = true;
+      if (y < p.y - 0.6 || (y < r.y + 10 && p.y > y - 1.2 && Math.abs(p.x - x) > 2.4)) i.up = true;
+    };
+    if (g.shielded) {
+      const q = g.rods()[f.home], up = q.y < r.y + 10;
+      if (up && p.y > q.y + 0.2) { // around the edge of the balcony
+        if (p.x > r.x + 12.3) i.left = true; else if (p.x < r.x + 11.3) i.right = true;
+        if (p.x < r.x + 12.8) i.up = true;
+      } else go(q.x, q.y);
+      if (up && p.y <= q.y + 0.2 && p.y > q.y - 1 && Math.abs(p.x - q.x) > 1.6) i.up = true;
+    } else {
+      const near = g.bolts.filter((b) => Math.hypot(b.x - p.x, b.y - p.y + 1) < 4)[0];
+      if (near) { if (near.x > p.x) i.left = true; else i.right = true; i.up = near.y > p.y - 1; } else go(Math.max(r.x + 4, Math.min(r.x + r.w - 4, f.x + (p.x < f.x ? -7 : 7))), r.y + r.h);
+      i.fire = [true, true];
+    }
+    i.aim = { x: f.x, y: f.y - 1.4 };
   }
 
   /** Stand on the shore, lamp on. Step aside when the fish jumps, shoot while it is stuck. */
@@ -146,7 +205,7 @@ export class Bot {
     const g = this.g, p = g.p;
     const back = g.home, extra = (Math.abs(p.x - this.shaft) / 6) / g.maxOxygen;
     const air = g.has('oxygen') ? p.oxygen / g.maxOxygen : 1;
-    return air < back.oxygen + extra + 0.08 || p.power / g.maxPower < back.power + 0.1 || (g.has('hull') && p.hull <= 1) || (g.usedSlots >= g.maxSlots && this.target < 1300) || (g.usedSlots >= g.maxSlots && p.y > 1450 && this.target < BOTTOM - 1) || g.p.rad > 1.5;
+    return air < back.oxygen + extra + 0.08 || p.power / g.maxPower < back.power + 0.1 || (g.has('hull') && p.hull <= 1) || (g.usedSlots >= g.maxSlots && this.target < 1300) || (g.usedSlots >= g.maxSlots && p.y > 1450 && this.target < BOTTOM - 1) || g.p.rad > 1.5 || (g.usedSlots >= g.maxSlots && p.y > FURNACE && !p.reactor);
   }
 
   private shop() {
@@ -156,6 +215,7 @@ export class Bot {
     if (g.buildRebreather()) this.note('built the Rebreather');
     if (p.said.includes('crush') && g.buildRibs()) this.note('built the Ribbed hull');
     if (p.said.includes('deck') && g.buildLining()) this.note('built the Lead lining');
+    if (p.said.includes('bell') && g.buildBoron()) this.note('built the Boron hull');
     if (p.rebreather && !p.camp && p.parts.drill >= 2 && g.need(CAMP_REPAIR)) {
       // drive the repair parts down to Camp Tallow
       g.sellAll();
@@ -171,6 +231,8 @@ export class Bot {
       const w = (Object.keys(WEAPONS) as WeaponId[]).find((k) => !p.owned.includes(k) && g.reached(WEAPONS[k].zone) && p.credits >= WEAPONS[k].price);
       if (u && g.buy(u)) this.note(`bought ${u.part} ${u.level}`); else if (w && g.buyWeapon(w)) this.note(`bought ${w}`); else break;
     }
+    const best = p.owned.filter((k) => k !== 'magnet').sort((a, b) => WEAPONS[b].dmg - WEAPONS[a].dmg);
+    if (best.length > 1) { g.fit(best[0], 0); g.fit(best[1], 1); }
     this.dir = -this.dir;
     if (p.parts.oxygen < 2) this.target = 60 + p.trips * 14;
     else if (p.parts.battery < 2 || p.parts.drill < 2 || !p.rebreather) this.target = Math.min(560, 200 + p.trips * 16);
@@ -183,7 +245,18 @@ export class Bot {
       g.lift(there ? 'quarters' : 'murmur');
       const from = there ? r : g.world.rooms.murmur;
       this.shaft = Math.round(from.x + from.w / 2) + (p.trips % 2 ? 13 : -13) + (Math.floor(p.trips / 2) % 3) * 4;
-      this.target = BOTTOM - 1;
+      this.target = p.boron && p.parts.drill >= 5 ? BOTTOM - 1 : p.said.includes('bell') ? 2560 + ((p.trips * 90) % 400) : FURNACE - 1;
+      const q = g.world.rooms;
+      if (!there && QUARTERS.every(([n, k]) => (p.cargo[ID[n]] ?? 0) >= k)) { this.shaft = r.x + 6; this.target = r.y + r.h; return; }
+      if (p.said.includes('bell') && !p.boron && (p.store[ID['Radium salt']] ?? 0) < 3) { g.lift('murmur'); this.shaft = q.murmur.x + 7 + (p.trips % 2 ? 1 : -1) * (13 + ((p.trips * 3) % 24)); this.target = WALL + 7; return; } // green salt in the hot layer
+      if (p.boron && p.parts.drill >= 5) {
+        const rods = (p.store[ID['Control rod']] ?? 0) + (p.cargo[ID['Control rod']] ?? 0);
+        if (p.reactor) { g.lift('reactor'); this.shaft = Math.round(p.arch ? q.arch.x - 6 : q.arch.x + 9); if (!p.arch) this.target = p.parts.hull < 3 ? 3820 : q.arch.y + q.arch.h; } else if (rods >= 4) { g.loadUp(ID['Control rod'], 4); this.shaft = q.reactor.x + 12; this.target = q.reactor.y + q.reactor.h; } else this.target = 3780;
+        if (!p.reactor && p.said.includes('lineB') && (p.ticket || g.buyTicket())) g.ride('lineB');
+        const aim = this.target > 3780 ? this.shaft : p.reactor ? this.shaft : this.shaft, y = g.p.y;
+        this.goalX = this.target > BOTTOM - 5 || this.target === 3780 || this.target === 3820 ? null : aim;
+        this.shaft = this.dryColumn(aim, y, this.target, p.reactor ? (p.arch ? 26 : 8) : 44);
+      }
     } else if (p.words.length >= 5) {
       g.lift('murmur');
       this.shaft = Math.round(g.world.rooms.murmur.x + 7) + (p.trips % 2 ? 13 : -13);

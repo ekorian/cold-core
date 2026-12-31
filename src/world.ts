@@ -1,17 +1,17 @@
-import { BOTTOM, CAP_ITEMS, H, HIVE_ITEMS, ID, ITEMS, POD, REBREATHER, RIBS, SALT_END, SHIP_X, TRACK, W, WALL, ZONES } from './data.ts';
+import { BOTTOM, CAP_ITEMS, FURNACE, H, HIVE_ITEMS, ID, ITEMS, POD, REBREATHER, RIBS, SALT_END, SHIP_X, TRACK, TRACKS, W, WALL, ZONES } from './data.ts';
 import { hash, noise, rng } from './rng.ts';
 
-export const AIR = 0, ROCK = 1, BRINE = 2, PLATE = 3, SOIL = 4, DEAD = 5, PRESS = 6, GROWTH = 7, HEDGE = 8, FLESH = 9, PAINT = 10, HOT = 11, HULL = 12, WAX = 13, DOOR = 14, ORE = 16;
+export const AIR = 0, ROCK = 1, BRINE = 2, PLATE = 3, SOIL = 4, DEAD = 5, PRESS = 6, GROWTH = 7, HEDGE = 8, FLESH = 9, PAINT = 10, HOT = 11, HULL = 12, WAX = 13, DOOR = 14, LAVA = 15, ORE = 16, RED = 200, SLAG = 201, CLOUD = 202;
 export const GATE_THICK = 6;
 
-export const isOre = (t: number) => t >= ORE;
+export const isOre = (t: number) => t >= ORE && t < RED;
 /** Living walls. The machine pushes through these in any direction, so they can never trap it. */
 export const isSoft = (t: number) => t === GROWTH || t === HEDGE;
-export const isSolid = (t: number) => t !== AIR && t !== BRINE;
+export const isSolid = (t: number) => t !== AIR && t !== BRINE && t !== LAVA;
 
 /** A room, in blocks: x and y are the top left corner of the open space. */
 export interface Room { x: number; y: number; w: number; h: number }
-export type RoomId = 'garden' | 'bertha' | 'camp' | 'locker' | 'murmur' | 'truffle' | 'other' | 'tansy' | 'quarters' | 'kest' | 'graves' | 'hive';
+export type RoomId = 'garden' | 'bertha' | 'camp' | 'locker' | 'murmur' | 'truffle' | 'other' | 'tansy' | 'quarters' | 'kest' | 'graves' | 'hive' | 'copy' | 'reactor' | 'arch';
 
 export class World {
   readonly seed: number;
@@ -25,6 +25,8 @@ export class World {
   rooms!: Record<RoomId, Room>;
   /** The Honey Works: a deck that belongs to the bees. */
   honey!: { x: number; y: number; rx: number; ry: number };
+  /** The Frozen Storm, with its bolts of solid lightning. */
+  storm!: { x: number; y: number; rx: number; ry: number; bolts: [number, number][][] };
   /** Sealed cabins in Hull Nine, and the shafts where the lifts still run, on spells. */
   cabins: Room[] = [];
   lifts: { x: number; y0: number; y1: number }[] = [];
@@ -38,12 +40,13 @@ export class World {
       this.edges[z] = Int16Array.from({ length: W }, (_, x) => ZONES[z].from + Math.round((noise(x / 34, z * 9, seed) - 0.5) * 36 + (noise(x / 9, z * 9 + 4, seed) - 0.5) * 8));
     }
     this.edges[4] = new Int16Array(W).fill(WALL);
+    this.edges[5] = new Int16Array(W).fill(FURNACE);
     this.generate();
   }
 
   zone(x: number, y: number): number {
     const c = x < 0 ? 0 : x >= W ? W - 1 : x | 0;
-    return y >= WALL ? 4 : y >= this.edges[3][c] ? 3 : y >= this.edges[2][c] ? 2 : y >= this.edges[1][c] ? 1 : 0;
+    return y >= FURNACE ? 5 : y >= WALL ? 4 : y >= this.edges[3][c] ? 3 : y >= this.edges[2][c] ? 2 : y >= this.edges[1][c] ? 1 : 0;
   }
 
   get(x: number, y: number): number {
@@ -65,16 +68,18 @@ export class World {
   /** Opens a block, and lets salt water run in if it touches some. */
   dig(x: number, y: number) {
     this.set(x, y, AIR);
-    if ([this.get(x - 1, y), this.get(x + 1, y), this.get(x, y - 1)].includes(BRINE)) this.flood(x, y);
+    const near = [this.get(x - 1, y), this.get(x + 1, y), this.get(x, y - 1)];
+    if (near.includes(BRINE)) this.flood(x, y, BRINE, 900);
+    else if (near.includes(LAVA)) this.flood(x, y, LAVA, 40); // lava is slow and does not get far
   }
 
   /** Water runs down and sideways, never up. */
-  private flood(x: number, y: number) {
+  private flood(x: number, y: number, liquid: number, most: number) {
     const todo = [[x, y]];
-    for (let n = 0; todo.length && n < 900; n++) {
+    for (let n = 0; todo.length && n < most; n++) {
       const [cx, cy] = todo.pop()!;
-      if (this.get(cx, cy) !== AIR || cy < 0 || cy >= this.edges[3][Math.max(0, Math.min(W - 1, cx))] - 1) continue; // the sea stays above the Crush
-      this.set(cx, cy, BRINE);
+      if (this.get(cx, cy) !== AIR || cy < 0 || (liquid === BRINE && cy < WALL && cy >= this.edges[3][Math.max(0, Math.min(W - 1, cx))] - 1)) continue; // the sea stays above the Crush
+      this.set(cx, cy, liquid);
       todo.push([cx - 1, cy], [cx + 1, cy], [cx, cy + 1]);
     }
   }
@@ -108,6 +113,7 @@ export class World {
     this.placeRooms(R);
     this.bloom(rng(seed ^ 0x1b873593));
     this.hull(rng(seed ^ 0x52dce729));
+    this.red(rng(seed ^ 0x2545f491));
     for (let x = SHIP_X - 9; x < SHIP_X + 9; x++) t[x] = PLATE;
     for (let y = 8; y < WALL; y++) {
       for (let x = 1; x < W - 1; x++) {
@@ -134,19 +140,19 @@ export class World {
   }
 
   /** Ore grows in small clusters. */
-  private scatter(R: () => number, y0: number, y1: number, ground = ROCK) {
+  private scatter(R: () => number, y0: number, y1: number, ground = ROCK, zone = ground === HULL ? 4 : 3) {
     const { t } = this, here = ZONES.map((_, z) => ITEMS.map((it, k) => ({ k, cut: it.rate / (k === POD ? 1 : 2.5), ok: it.zones.includes(z) })).filter((q) => q.ok));
     for (let y = y0; y < y1 - 2; y++) {
       for (let x = 1; x < W - 1; x++) {
         if (t[y * W + x] !== ground) continue;
-        const z = ground === HULL ? 4 : y1 === SALT_END ? Math.min(2, this.zone(x, y)) : 3;
+        const z = y1 === SALT_END ? Math.min(2, this.zone(x, y)) : zone;
         let r = R() * 100;
         for (const { k, cut } of here[z]) {
           r -= cut;
           if (r > 0) continue;
           let cx = x, cy = y;
           for (let n = k === POD ? 1 : 1 + Math.floor(R() * 4); n > 0; n--) {
-            if (cy > 2 && cy < y1 - 2 && cx > 0 && cx < W - 1 && t[cy * W + cx] === ground && Math.min(y1 === SALT_END ? 2 : ground === HULL ? 4 : 3, this.zone(cx, cy)) === z) t[cy * W + cx] = ORE + k;
+            if (cy > 2 && cy < y1 - 2 && cx > 0 && cx < W - 1 && t[cy * W + cx] === ground && Math.min(y1 === SALT_END ? 2 : zone, this.zone(cx, cy)) === z) t[cy * W + cx] = ORE + k;
             if (R() < 0.5) cx += R() < 0.5 ? 1 : -1; else cy += 1;
           }
           break;
@@ -256,15 +262,15 @@ export class World {
   /** Not caves this time: decks with corridors and halls, sealed cabins, lift shafts and one railway. */
   private hull(R: () => number) {
     const { t, deco } = this, off = (a: number, b: number) => Math.round(a + R() * (b - a)), side = R() < 0.5 ? 1 : -1;
-    const put = (x: number, y: number, v: number) => { if (x > 1 && x < W - 2 && y > WALL + 9 && y < BOTTOM) t[y * W + x] = v; };
-    for (let y = WALL; y < H; y++) for (let x = 0; x < W; x++) t[y * W + x] = y < WALL + 3 ? PAINT : y < WALL + 9 ? HOT : y < BOTTOM ? HULL : y < BOTTOM + 6 ? HOT : PRESS;
+    const put = (x: number, y: number, v: number) => { if (x > 1 && x < W - 2 && y > WALL + 9 && y < FURNACE) t[y * W + x] = v; };
+    for (let y = WALL; y < H; y++) for (let x = 0; x < W; x++) t[y * W + x] = y < WALL + 3 ? PAINT : y < WALL + 9 ? HOT : y < FURNACE ? HULL : y < FURNACE + 6 ? HOT : PRESS;
     // hot pockets, where the reactor leaks
     for (let k = 0; k < 90; k++) {
-      const cx = off(10, W - 10), cy = off(WALL + 30, BOTTOM - 14), r = 2 + R() * 2.5;
+      const cx = off(10, W - 10), cy = off(WALL + 30, FURNACE - 14), r = 2 + R() * 2.5;
       for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) if (Math.hypot(x, y) < r) put(cx + x, cy + y, HOT);
     }
     // corridors and halls, deck by deck
-    for (let y = WALL + 16; y < BOTTOM - 10; y += 12) {
+    for (let y = WALL + 16; y < FURNACE - 10; y += 12) {
       for (let x = 4 + off(0, 12); x < W - 12;) {
         const w = off(14, 34), tall = R() < 0.25 ? off(7, 9) : 4;
         if (R() < 0.78) for (let cx = x; cx < x + w; cx++) for (let cy = y + 4 - tall; cy < y + 4; cy++) put(cx, cy, AIR);
@@ -272,13 +278,13 @@ export class World {
       }
     }
     for (let k = 0; k < 60; k++) {
-      const x = off(8, W - 9), y0 = off(WALL + 14, BOTTOM - 90), y1 = Math.min(BOTTOM - 7, y0 + off(50, 120));
+      const x = off(8, W - 9), y0 = off(WALL + 14, FURNACE - 90), y1 = Math.min(FURNACE - 7, y0 + off(50, 120));
       if (this.lifts.some((l) => Math.abs(l.x - x) < 9 && l.y0 < y1 + 6 && l.y1 > y0 - 6)) continue;
       this.lifts.push({ x, y0, y1 });
       for (let y = y0; y < y1; y++) for (let d = -1; d <= 1; d++) put(x + d, y, AIR);
     }
-    this.scatter(R, WALL + 9, BOTTOM, HULL);
-    for (let i = WALL * W; i < (BOTTOM + 6) * W; i++) if (t[i] === HOT && R() < 0.09) t[i] = ORE + ID[R() < 0.6 ? 'Pitchblende' : 'Radium salt'];
+    this.scatter(R, WALL + 9, FURNACE, HULL);
+    for (let i = WALL * W; i < (FURNACE + 6) * W; i++) if (t[i] === HOT && R() < 0.09) t[i] = ORE + ID[R() < 0.6 ? 'Pitchblende' : 'Radium salt'];
     // the Honey Works
     this.honey = { x: SHIP_X + side * off(48, 74), y: off(2670, 2720), rx: 36, ry: 24 };
     const c = this.honey;
@@ -313,7 +319,7 @@ export class World {
     for (let k = 0; k < 400 && this.cabins.length < 70; k++) {
       const r = { x: off(8, W - 18), y: WALL + 16 + 12 * off(1, 63), w: 6, h: 4 }, pad = { x: r.x - 3, y: r.y - 3, w: r.w + 6, h: r.h + 6 };
       const hits = (q: Room) => pad.x < q.x + q.w && pad.x + pad.w > q.x && pad.y < q.y + q.h && pad.y + pad.h > q.y;
-      if (r.y > BOTTOM - 14 || hits({ x: 0, y: TRACK - 8, w: W, h: 10 }) || Object.values(this.rooms).some(hits) || this.cabins.some(hits) || this.lifts.some((l) => hits({ x: l.x - 2, y: l.y0, w: 5, h: l.y1 - l.y0 })) || this.inHive(r.x, r.y) || this.inHive(r.x + r.w, r.y + r.h)) continue;
+      if (r.y > FURNACE - 14 || hits({ x: 0, y: TRACK - 8, w: W, h: 10 }) || Object.values(this.rooms).some(hits) || this.cabins.some(hits) || this.lifts.some((l) => hits({ x: l.x - 2, y: l.y0, w: 5, h: l.y1 - l.y0 })) || this.inHive(r.x, r.y) || this.inHive(r.x + r.w, r.y + r.h)) continue;
       const left = R() < 0.5;
       for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) t[y * W + x] = x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h ? AIR : PLATE;
       for (let y = r.y + 1; y < r.y + r.h; y++) {
@@ -325,13 +331,98 @@ export class World {
       this.cabins.push(r);
     }
     // furniture
-    for (let y = WALL + 12; y < BOTTOM - 1; y++) {
+    for (let y = WALL + 12; y < FURNACE - 1; y++) {
       for (let x = 3; x < W - 3; x++) {
         const i = y * W + x, h = hash(x, y, this.seed + 61);
         if (t[i] !== AIR || !isSolid(t[i + W]) || t[i + W] === PLATE || h > 0.09 || isSolid(t[i - 1]) || isSolid(t[i + 1]) || isSolid(t[i - W]) || isSolid(t[i - 2 * W])) continue;
         deco[i] = this.inHive(x, y) ? 0 : h < 0.035 ? 10 : h < 0.055 ? 11 : h < 0.07 ? 12 : h < 0.08 ? 13 : 0;
       }
     }
+  }
+
+  // ---- the Red Decks
+  inStorm(x: number, y: number): boolean {
+    const c = this.storm;
+    return ((x - c.x) / c.rx) ** 2 + ((y - c.y) / c.ry) ** 2 < 1;
+  }
+
+  /** The furnace: halls with lava on the floor, chimneys, one frozen storm, and line B of the Night Train. */
+  private red(R: () => number) {
+    const { t, deco } = this, off = (a: number, b: number) => Math.round(a + R() * (b - a)), side = R() < 0.5 ? 1 : -1, top = FURNACE + 9;
+    const put = (x: number, y: number, v: number) => { if (x > 1 && x < W - 2 && y > top && y < BOTTOM - 1) t[y * W + x] = v; };
+    for (let y = FURNACE; y < H; y++) for (let x = 0; x < W; x++) {
+      if (y < FURNACE + 6 && isOre(t[y * W + x])) continue;
+      t[y * W + x] = y < top ? HOT : y < BOTTOM ? RED : y < BOTTOM + 9 ? HOT : PRESS;
+    }
+    for (let k = 0; k < 120; k++) {
+      const cx = off(10, W - 10), cy = off(top + 20, BOTTOM - 14), r = 2 + R() * 2.5;
+      for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) if (Math.hypot(x, y) < r) put(cx + x, cy + y, HOT);
+    }
+    // halls, some with a step down in the middle where the lava collects
+    for (let y = top + 8; y < BOTTOM - 16; y += 14) {
+      for (let x = 4 + off(0, 14); x < W - 14;) {
+        const w = off(16, 38), tall = off(5, 8), pool = R() < (this.biome[5] === 1 ? 0.28 : 0.42), wet = this.biome[5] === 2 && R() < 0.6;
+        if (R() < 0.76) for (let cx = x; cx < x + w; cx++) {
+          for (let cy = y + 6 - tall; cy < y + 6; cy++) put(cx, cy, AIR);
+          if (pool && cx > x + 4 && cx < x + w - 5) for (let d = 0; d < 2; d++) put(cx, y + 6 + d, wet ? BRINE : LAVA);
+        }
+        x += w + off(4, 10);
+      }
+    }
+    for (let k = 0; k < 46; k++) { // chimneys, with hot air at the bottom
+      const x = off(8, W - 9), y0 = off(top + 8, BOTTOM - 70), y1 = y0 + off(16, 50);
+      for (let y = y0; y < y1; y++) for (let d = -1; d <= 1; d++) if (t[y * W + x + d] !== LAVA && t[y * W + x + d] !== BRINE) put(x + d, y, AIR);
+    }
+    this.scatter(R, top, BOTTOM, RED, 5);
+    for (let i = FURNACE * W; i < BOTTOM * W; i++) if (t[i] === HOT && R() < 0.12) t[i] = ORE + ID[R() < 0.7 ? 'Uranium' : 'Radium salt'];
+    for (const y0 of TRACKS.slice(1)) for (let x = 0; x < W; x++) {
+      for (let y = y0 - 6; y < y0; y++) t[y * W + x] = AIR;
+      for (const y of [y0 - 7, y0, y0 + 1]) t[y * W + x] = RED;
+    }
+    this.frozenStorm(R, side, off);
+    for (let y = BOTTOM - 34; y < BOTTOM - 31; y++) for (let x = 0; x < W; x++) t[y * W + x] = RED; // the locked layer below the Archsorcerer
+    const near = (a: number, b: number, s = side) => SHIP_X + s * off(a, b);
+    Object.assign(this.rooms, {
+      copy: { x: near(12, 34, -side) - 7, y: 3496, w: 14, h: 5 },
+      reactor: { x: near(10, 30) - 9, y: 3693, w: 18, h: 7 },
+      arch: { x: near(4, 24, -side) - 17, y: 3836, w: 34, h: 14 },
+    });
+    for (const id of ['copy', 'reactor', 'arch'] as const) this.carve(id, this.rooms[id], PLATE, RED);
+    for (let x = 14; x < 20; x++) t[(this.rooms.arch.y + 8) * W + this.rooms.arch.x + x] = PLATE; // his balcony
+    for (const r of [this.rooms.copy, this.rooms.reactor, this.rooms.arch]) for (let y = r.y - 6; y < r.y + r.h + 5; y++) for (let x = r.x - 5; x < r.x + r.w + 5; x++) if (t[y * W + x] === LAVA || t[y * W + x] === BRINE) t[y * W + x] = RED; // no lava next to people
+    for (let y = top; y < BOTTOM - 1; y++) for (let x = 3; x < W - 3; x++) {
+      const i = y * W + x, h = hash(x, y, this.seed + 81);
+      if (t[i] !== AIR || t[i + W] !== RED || h > 0.1 || this.inStorm(x, y) || this.inRoom(x, y) || TRACKS.includes(y + 1)) continue;
+      if (h < 0.016 && !isSolid(t[i - 5 * W])) deco[i] = 8;
+      else if (!isSolid(t[i - 1]) && !isSolid(t[i + 1]) && !isSolid(t[i - 2 * W])) deco[i] = h < 0.045 ? 10 : h < 0.065 ? 11 : h < 0.08 ? 12 : 0;
+    }
+  }
+
+  /** A thunderstorm that froze in the hottest place there is. */
+  private frozenStorm(R: () => number, side: number, off: (a: number, b: number) => number) {
+    const { t } = this, c = (this.storm = { x: SHIP_X + side * off(46, 72), y: off(3270, 3330), rx: 34, ry: 21, bolts: [] as [number, number][][] });
+    for (let y = c.y - c.ry - 3; y <= c.y + c.ry + 3; y++) for (let x = c.x - c.rx - 3; x <= c.x + c.rx + 3; x++) {
+      const d = ((x - c.x) / c.rx) ** 2 + ((y - c.y) / c.ry) ** 2;
+      if (d < 1) t[y * W + x] = d > 0.8 || y > c.y + c.ry * 0.55 + Math.sin(x / 5) * 2 ? CLOUD : AIR;
+      else if (d < 1.3 && (t[y * W + x] === LAVA || t[y * W + x] === BRINE)) t[y * W + x] = RED;
+    }
+    for (const bx of [-20, -13, -5, 5, 13, 20]) {
+      const pts: [number, number][] = [];
+      let x = c.x + bx + off(-2, 2);
+      for (let y = c.y - c.ry; y < c.y + c.ry * 0.62; y++) {
+        if (!this.inStorm(x, y)) continue;
+        if (t[y * W + x] === CLOUD) { if (pts.length) break; continue; }
+        pts.push([x, y]);
+        if (y % 3 === 1 || R() < 0.35) t[y * W + x] = ORE + ID['Solid lightning'];
+        if (R() < 0.55 && pts.length > 2) x += R() < 0.5 ? 1 : -1;
+      }
+      c.bolts.push(pts);
+    }
+    for (let k = 0; k < 46; k++) {
+      const x = c.x + off(-28, 28), y = c.y + off(-14, 8);
+      if (t[y * W + x] === AIR) t[y * W + x] = ORE + ID['Hanging rain'];
+    }
+    for (let k = 0, n = 0; k < 200 && n < 5; k++) { const i = (c.y + off(8, 18)) * W + c.x + off(-24, 24); if (t[i] === CLOUD) { t[i] = ORE + ID['Thunder in a jar']; n++; } }
   }
 
   /** The Old Fish breaks the floor: a lake opens around this point, with a ledge on each side. */
@@ -388,6 +479,18 @@ export class World {
       }
     }
   }
+}
+
+/** The explored map as text: how many tiles are dark, then lit, then dark again. */
+export function packMap(m: Uint8Array): string {
+  const out: number[] = [];
+  for (let i = 0, v = 0; i < m.length; v ^= 1) { let n = 0; while (i < m.length && m[i] === v) { i++; n++; } for (let k = n; ; k >>>= 7) { if (k < 128) { out.push(k); break; } out.push((k & 127) | 128); } }
+  return 'r:' + bytesToText(out);
+}
+export function unpackMap(s: string, into: Uint8Array) {
+  if (!s.startsWith('r:')) { into.set(textToBytes(s).subarray(0, into.length)); return; } // up to version 0.3
+  const b = textToBytes(s.slice(2));
+  for (let i = 0, at = 0, v = 0; i < b.length; v ^= 1) { let n = 0, sh = 0; for (;;) { const c = b[i++]; n |= (c & 127) << sh; if (c < 128) break; sh += 7; } if (v) into.fill(1, at, at + n); at += n; }
 }
 
 export function bytesToText(b: ArrayLike<number>): string {

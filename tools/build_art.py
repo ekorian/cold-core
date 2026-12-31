@@ -101,6 +101,7 @@ THEMES = {
     'pink': ['#2a1420', '#6a3448', '#b8748a', '#f0bcc4', '#fff4f0'],
     'bloom': None, 'flesh': ['#2a0f2e', '#6b2a5e', '#b0527e', '#e8a0a0', '#ffe6d2'], 'hedge': ['#0a1c1c', '#17483c', '#2f8a5a', '#8ce07a', '#f0ffc0'],
     'hot': ['#141a0c', '#33421a', '#5f7a26', '#a3cc3a', '#efff9c'], 'honey': ['#2a1204', '#7a3a0a', '#c87a14', '#f0ac2e', '#fff0a6'],
+    'lava': ['#3a0c06', '#8a1f0a', '#d8481a', '#ff9a2a', '#fff0a0'], 'scorch': ['#1c0a0e', '#4a1c1c', '#8a3a30', '#d8786a', '#ffe0c8'], 'storm': ['#0c1232', '#26356e', '#5570b8', '#b4d4f6', '#ffffff'],
     'wood': ['#1c100c', '#4a2c1c', '#7a4c2c', '#b07a44', '#e8c088'],
 }
 
@@ -135,6 +136,10 @@ ITEMS = [  # name, icon, colour (None keeps the icon as drawn)
     ('Circuit slab', 'E_Metal06', None), ('Access key', 'I_Key05', None), ('Superconductor', 'ORE', '#7de3ff'), ('Crew log', 'I_Book', None),
     ('Boron crystal', 'I_Crystal03', '#c8b4ff'), ('Radium salt', 'I_Crystal03', '#7dffb0'), ('Pitchblende', 'I_Rock05', '#a3d83a'),
     ('Royal jelly', 'I_Bottle03', '#ffe27a'), ('Amber wax', 'I_GoldBar', None), ('Singing comb', 'E_Gold01', None),
+    # the Red Decks
+    ('Uranium', 'I_Rock05', '#a6ff3f'), ('Plasma glass', 'I_Diamond', '#ff6a3a'), ('Fused gold', 'ORE', '#ffc83f'), ('Control rod', 'I_Telescope', None),
+    ('Tungsten', 'ORE', '#a9c0cc'), ('Uranium glass', 'I_Jade', '#b6ff3c'), ('Cobalt-60', 'I_Opal', '#5fc8ff'), ('Firesalt', 'I_Crystal03', '#ff7a3f'), ('Felt moss', 'I_Clover', None),
+    ('Badge', 'Ac_Medal01', None), ('Solid lightning', 'I_Crystal03', '#ffe45a'), ('Hanging rain', 'I_Crystal01', '#8fc4ee'), ('Thunder in a jar', 'I_Bottle03', '#c9b8ff'),
 ]
 
 
@@ -192,9 +197,10 @@ def gear():
         'arc': ramp(rpg('I_Cannon03'), ['#0a1430', '#2a4a9c', '#5aa8f0', '#b8f0ff', '#ffffff']),
         'frost': ramp(rpg('W_Gun003'), ['#0a2030', '#1f6a8c', '#4fc4e8', '#c0f4ff', '#ffffff']),
         'magnet': rpg('I_Cannon04'),
+        'plasma': rpg('W_Staff06'),
         'drill': mine(1, 1), 'hull': rpg('E_Metal04'), 'oxygen': rpg('P_Blue06'), 'battery': rpg('S_Thunder01'), 'cargo': mine(1, 4),
         'lamp': mine(0, 0), 'jets': rpg('S_Fire03'), 'scanner': rpg('I_Telescope'),
-        'ribs': rpg('E_Metal03'), 'lining': ramp(rpg('I_SilverBar'), ['#10131c', '#3a4256', '#6d7a94', '#a8b4c8', '#e4eaf4']),
+        'ribs': rpg('E_Metal03'), 'boron': ramp(rpg('E_Metal09'), ['#1a1030', '#4a2f86', '#8a6ad8', '#c8b4ff', '#ffffff']), 'lining': ramp(rpg('I_SilverBar'), ['#10131c', '#3a4256', '#6d7a94', '#a8b4c8', '#e4eaf4']),
         'rebreather': ramp(rpg('C_Elm04'), ['#1c0f08', '#6b3a14', '#c8862e', '#ffd27a', '#fff6d8']),
     }
     sheet = Image.new('RGBA', (32 * len(G), 32))
@@ -214,6 +220,7 @@ PAINT = {
     'spider': [['#1a1024', '#4a2f6e', '#8a5cc4', '#c8a0f4', '#f4e6ff'], ['#0a201c', '#1f5a4a', '#3fa07c', '#9ae0b8', '#e8fff0'],
                ['#240e14', '#6a2434', '#c04a5c', '#f49aa0', '#ffe8e4']],
     'bee': [['#2a1608', '#8a5a10', '#e0a41a', '#ffd84a', '#fff3a8'], ['#1a0f24', '#5a3a7a', '#a878d0', '#dcb8f4', '#f8f0ff'], ['#0a2018', '#2a6a50', '#58b088', '#b0ecc8', '#f0fff6']],
+    'hat': [['#140c30', '#3a2a86', '#6a55d8', '#a99cff', '#f0ecff'], ['#2a0c14', '#7a1f3a', '#c8486a', '#ff9ab0', '#ffe8ee'], ['#0a2018', '#1f6a50', '#48b088', '#a8f0cc', '#f0fff6']],
     'cap': [['#2a0f14', '#8a2f34', '#d85a50', '#ffa890', '#ffeadd'], ['#0c1c2a', '#2a5a7a', '#4a9ac8', '#a0d8f0', '#f0fbff'],
             ['#1c1430', '#4a3a78', '#8a6ac8', '#ccb0f4', '#f8f0ff']],
 }
@@ -278,6 +285,26 @@ def cap_body(i, pal):
     return g
 
 
+def cart_body(i, pal):
+    """The Wizard's Cart: no tracks, a hat, and sparks where the wheels should be."""
+    g, o, b, r = body(i, pal, False), Image.new('RGBA', (CW, CH)), (0, 1, 2, 1)[i % 4], random.Random(i)
+    o.alpha_composite(g, (0, -8 - b + 4))
+    d, cx, by = ImageDraw.Draw(o), 67, CH - 63 - b
+    d.ellipse((cx - 24, by - 3, cx + 24, by + 4), fill=rgba(pal[0]))
+    d.ellipse((cx - 22, by - 3, cx + 22, by + 2), fill=rgba(pal[2]))
+    for k in range(20):
+        w, xx = int(13 * (1 - k / 20)) + 1, cx + (-(k - 12) if k > 12 else 0)
+        d.line((xx - w, by - k, xx + w, by - k), fill=rgba(pal[1]))
+        d.line((xx - w, by - k, xx - w // 3, by - k), fill=rgba(pal[3]))
+    d.rectangle((cx - 13, by - 3, cx + 13, by - 1), fill=rgba('#ffd257'))
+    d.rectangle((cx - 3, by - 10, cx - 1, by - 8), fill=rgba('#ffe9a0'))
+    for _ in range(26):
+        x, y = r.randrange(18, 90), r.randrange(CH - 18, CH)
+        d.point((x, y), fill=rgba(r.choice(['#ffe27a', '#b8a8ff', '#ffffff'])))
+        d.point((x + 1, y), fill=rgba('#8a78ff'))
+    return o
+
+
 def bee_body(i, pal):
     g, o = body(i, pal), Image.new('RGBA', (CW, CH))
     q = g.load()
@@ -312,7 +339,7 @@ def drill(k, cols=('#f3f8fc', '#b9c5d2', '#74829a', '#3b4256')):
 
 
 def machines():
-    kinds = {'digger': body, 'spider': spider_body, 'cap': cap_body, 'bee': bee_body}
+    kinds = {'digger': body, 'spider': spider_body, 'cap': cap_body, 'bee': bee_body, 'hat': cart_body}
     sheet = Image.new('RGBA', (CW * 4, CH * 3 * len(kinds)))
     for j, (k, fn) in enumerate(kinds.items()):
         for v in range(3):
@@ -422,6 +449,14 @@ def people():
 
 
 # ---- creatures and characters
+def slimes(k):
+    s = load('animated-slime/slime-Sheet.png')
+    fr = [double(s.crop((x * 32, 0, x * 32 + 32, 25))) for x in range(4)]
+    if k != 1:
+        fr = [f.resize((32, 25), 0) for f in fr]
+    return [ramp(f, ['#4a0f10', '#b8321a', '#ff8a2a', '#fff0a0']) for f in fr]
+
+
 def sprites():
     spider = [load(f'gothicvania-swamp/spider{i}.png') for i in (1, 2, 3, 4)]
     fish = frames(load('underwater-diving/fish-big.png'), 54)
@@ -444,6 +479,10 @@ def sprites():
         'kest': same_box([hue(f, 90, .8, 1) for f in diver()]),
         'conductor': same_box(conductor()),
         'fire': frames(load('gothicvania-church/fireball.png'), 26),
+        'slime': same_box(slimes(1)), 'slimelet': same_box(slimes(.6)),
+        'arch': [double(f) for f in same_box([flip(hue(f, -50, 1.1, 1.45)) for f in frames(load('gothicvania-church/wizard.png'), 81)[4:13]])],
+        'copy': same_box([hue(f, 0, .25, .8) for f in helmet(frames(load('gothicvania-town/bearded-idle.png'), 40))]),
+        'aster': same_box(diver()),
         'gnome': same_box([gn.crop((c * 48, 64, c * 48 + 48, 128)) for c in range(3)]),
     }
     y, info = 0, {}
@@ -493,6 +532,8 @@ def portraits():
     P = {'iris': iris(), 'okonjo': face, 'ambrose': pic(ambrose()[6][0], '#2f5a4a', 3, 14), 'bertha': pic(spider, '#123a75', 3, 20), 'fish': pic(fish, '#0f3238', 1.7, 18),
          'murmur': pic(shroom(2, 0, 97, 98, 64, 95), '#4a1c66', 1.4, 14), 'truffle': pic(shroom(0, 0, 162, 98, 96, 95), '#3a1430', 1, 16),
          'kest': load('cyberpunk-portraits/Cyber_Faces_002.png').crop((96, 96, 192, 192)), 'tansy': pic(tansy()[0], '#2c3f78', 2, 6),
+         'arch': pic(flip(hue(frames(load('gothicvania-church/wizard.png'), 81)[6], -50, 1.1, 1.45)), '#5a1a14', 1.7, 6), 'copy': pic(hue(helmet(frames(load('gothicvania-town/bearded-idle.png'), 40))[0], 0, .25, .8), '#4a2018', 2.6, 8),
+         'aster': pic(diver()[0], '#1c2a5c', 2.6, 12), 'slime': pic(slimes(1)[0], '#4a1810', 1.4, 40),
          'conductor': pic(conductor()[0], '#4a3a2a', 2.6, 12), 'bee': pic(gif('wasp/waspy_boi_2.gif')[0], '#8a4a10', 2, 26)}
     sheet = Image.new('RGBA', (96 * len(P), 96), rgba('#142131'))
     for i, p in enumerate(P.values()):
@@ -574,6 +615,7 @@ def scenery():
     arch.alpha_composite(wall.crop((0, 0, 160, 192)), (0, 0))
     arch.alpha_composite(wall.crop((560, 0, 624, 192)), (160, 0))
     save(ramp(arch, ['#141c3c', '#2c3f78', '#5a78b8', '#f0c878', '#fff4c8']), 'back4')
+    save(ramp(arch, ['#2a0c10', '#6e2016', '#c8501c', '#ffb03a', '#fff0a0']), 'back5')
     train = load('pixel-train/z_0.png').crop((131, 0, 580, 97))
     q = train.load()
     for y in range(train.height):
@@ -617,6 +659,8 @@ def scenery():
     for sx, sy, dx, dy in ((320, 32, 0, 0), (416, 32, 48, 0), (320, 80, 0, 32), (416, 80, 48, 32)):
         cells.alpha_composite(plate.crop((sx, sy, sx + 48, sy + 32)), (dx, dy))
     P['panel'] = ramp(cells, steel)
+    P['redpanel'] = cells
+    P['redplate'] = panel
     P['pod'] = load('sideview-sci-fi/cryo-pod.png')
     P['server'] = load('sideview-sci-fi/server-gabinetes.png')
     P['elevator'] = load('sideview-sci-fi/elevator.png')

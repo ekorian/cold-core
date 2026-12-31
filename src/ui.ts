@@ -1,13 +1,13 @@
 import { driver, IMG, machine, META, MH, MW } from './art.ts';
 import {
-  CAMP_REPAIR, DRIVERS, FOES, GAUGES, GIFT, H, ID, ITEMS, LINING, MACHINES, MOODS, PER_SLOT, QUARTERS, REBREATHER, RIBS, SHIP_X, SILK, SPELLS, START, TREAT, UPGRADES, W, WEAPONS, WORDS, WORKERS, ZONES,
+  BADGES, BORON, CAMP_REPAIR, DRIVERS, FOES, GAUGES, GIFT, H, ID, ITEMS, LINING, MACHINES, MOODS, NET, PER_SLOT, QUARTERS, REACTOR, REBREATHER, RIBS, SHIP_X, SILK, SPELLS, START, TASTY, TREAT, UPGRADES, W, WEAPONS, WORDS, WORKERS, ZONES,
   type DriverId, type Gauge, type MachineId, type Part, type Spell, type WeaponId,
 } from './data.ts';
 import type { Controls } from './input.ts';
 import { BOSSES, type Game } from './sim.ts';
 import type { Sound } from './audio.ts';
-import { AMBROSE, BEES, BERTHA, CONDUCTOR, DECK_5, FISH_BEATEN, GRAVES, KEST, LOGS, MURMUR, NAMES, OKONJO, OTHER, PRINTED, RADIO, TANSY, THE_END, TRUFFLE, TRUTH, type Face } from './story.ts';
-import { AIR, BRINE, DEAD, FLESH, GROWTH, HOT, PRESS, WAX } from './world.ts';
+import { AMBROSE, ARCH, ASTER, BEES, BERTHA, CONDUCTOR, COPY17, DECK_5, FISH_BEATEN, FURNACE_DOOR, GRAVES, KEST, KEST_BADGES, LOGS, MURMUR, NAMES, OKONJO, OTHER, PRINTED, RADIO, REACTOR_TEXT, TANSY, THE_END, TRUFFLE, TRUTH, type Face } from './story.ts';
+import { AIR, BRINE, DEAD, FLESH, CLOUD, GROWTH, HOT, LAVA, PRESS, WAX } from './world.ts';
 
 const $ = (q: string) => document.querySelector(q) as HTMLElement;
 type Kid = Node | string | null | false | undefined;
@@ -31,7 +31,7 @@ function itemIcon(id: number) {
   return c;
 }
 /** Picture of a weapon, a machine part or a tool. */
-export function gearIcon(name: WeaponId | Part | 'rebreather' | 'ribs' | 'lining', big = false) {
+export function gearIcon(name: WeaponId | Part | 'rebreather' | 'ribs' | 'lining' | 'boron', big = false) {
   const c = document.createElement('canvas');
   c.width = c.height = 32; c.className = big ? 'item big' : 'item';
   c.getContext('2d')!.drawImage(IMG.gear, META.gear.indexOf(name) * 32, 0, 32, 32, 0, 0, 32, 32);
@@ -105,8 +105,8 @@ export class UI {
     bar('power', '#ffd84a', p.power / g.maxPower, String(Math.ceil(p.power)), home.power, p.power / g.maxPower < home.power + 0.05 && p.y > 5);
     bar('oxygen', '#7fd4f4', p.oxygen / g.maxOxygen, p.oxygen > 0 ? mmss(p.oxygen) : `${Math.max(0, Math.ceil(15 - g.gasp))} s left`, home.oxygen, p.oxygen / g.maxOxygen < home.oxygen + 0.05 && p.y > 5);
     if (g.has('heat')) {
-      const out = p.mood === 'warm' ? -12 : ZONES[g.zone].temp, hull = p.y < 1 ? 14 : p.power > 0 ? 14 : Math.round(14 + (out - 14) * Math.min(1, g.freeze / 12));
-      bar('heat', '#ff9a5a', (hull + 80) / 110, this.keys.touch ? `${String(hull).replace('-', '−')}°` : `${String(hull).replace('-', '−')}°, outside ${String(p.y < 1 ? -70 : out).replace('-', '−')}°`, null, hull < -20);
+      const out = p.mood === 'warm' && g.zone < 5 ? -12 : ZONES[g.zone].temp, hull = p.y < 1 ? 14 : p.power > 0 ? 14 : Math.round(14 + (out - 14) * Math.min(1, g.freeze / 12));
+      bar('heat', '#ff9a5a', (hull + 80) / 110, this.keys.touch ? `${String(hull).replace('-', '−')}°` : `${String(hull).replace('-', '−')}°, outside ${String(p.y < 1 ? -70 : out).replace('-', '−')}°`, null, hull < -20 || hull > 60);
     }
     bar('rad', '#a3cc3a', p.rad - Math.floor(p.rad), `${p.rad.toFixed(1)} Sv${p.rad >= 1 ? `, ${Math.floor(p.rad)} off the hull` : ''}`, null, p.rad >= 1);
     if (g.has('hull')) {
@@ -116,7 +116,7 @@ export class UI {
       this.put('hull', p.hull + '/' + g.maxHull, () => { q.lastElementChild!.replaceChildren(...Array.from({ length: g.maxHull }, (_, i) => el('i', { class: i < p.hull ? 'on' : '' }))); q.classList.toggle('low', p.hull === 1); });
     }
     const info = $('#info'), row = (k: string, cls: string, v: string) => this.put('i' + k, v, () => { let e = info.querySelector(`[data-k=${k}]`); if (!e) { e = el('div', { class: cls, 'data-k': k, style: `order:${['depth', 'zone', 'signal', 'cr', 'cargo'].indexOf(k)}` }); info.append(e); } e.textContent = v; });
-    if (g.has('depth')) { row('depth', 'big', `${num(g.depth)} m`); row('zone', 'zone', p.y < 1 ? 'The surface' : g.inGate() ? 'Dead Air' : g.inCrush() ? 'The Crush' : g.world.inCap(p.x, p.y - 1) ? 'The Great Cap' : p.y > 2200 && g.world.inHive(p.x, p.y - 1) ? 'The Honey Works' : ZONES[g.zone].name); }
+    if (g.has('depth')) { row('depth', 'big', `${num(g.depth)} m`); row('zone', 'zone', p.y < 1 ? 'The surface' : g.inGate() ? 'Dead Air' : g.inCrush() ? 'The Crush' : g.world.inCap(p.x, p.y - 1) ? 'The Great Cap' : p.y > 2200 && g.world.inHive(p.x, p.y - 1) ? 'The Honey Works' : p.y > 3000 && g.world.inStorm(p.x, p.y - 1) ? 'The Frozen Storm' : ZONES[g.zone].name); }
     if (g.has('signal') && p.y > 1) row('signal', 'signal', `Signal ${Math.min(99, Math.round(8 + (p.y / 6000) * 91))}%`);
     else info.querySelector('[data-k=signal]')?.remove(), delete this.last.isignal;
     if (g.has('credits')) row('cr', 'cr', `${num(p.credits)} credits`);
@@ -193,6 +193,7 @@ export class UI {
   boss(kind: string, what: 'meet' | 'beaten') {
     if (kind === 'bertha') { if (what === 'meet') this.bertha(true); else this.berthaBeaten(); }
     if (kind === 'truffle') { if (what === 'meet') this.truffle(); else this.talk({ who: 'truffle', text: TRUFFLE.beaten, opts: [{ label: 'Thank you, I think' }] }); }
+    if (kind === 'arch') { if (what === 'meet') this.archTalk(true); else this.talk({ who: 'arch', text: ARCH.beaten, opts: [{ label: 'Get some sleep' }] }); }
     if (kind === 'oldfish' && what === 'beaten') this.talk({ who: 'fish', text: FISH_BEATEN, opts: [{ label: 'Keep the umbrella' }] });
   }
 
@@ -261,6 +262,9 @@ export class UI {
       const p = this.game.p, first = !p.said.includes('kest'), i = this.idleLine++ % KEST.again.length;
       if (first) p.said.push('kest');
       const gift = p.said.includes('kestKey') ? [] : [{ label: 'Can I borrow a key?', main: false, go: () => { const ok = this.game.take(ID['Access key'], 2); if (ok) p.said.push('kestKey'); this.talk({ who: 'kest', text: ok ? 'Two access keys. Sign here. And here. And here. Lovely signature. I have eleven just like it.' : 'Your hold is full. Rule four: no loose keys.', opts: [{ label: 'Thank you, Warden' }] }); } }];
+      if (p.badges) { this.talk({ who: 'kest', text: 'I am only here to turn off the light. I live at your place now. There is soup, every trip.', opts: [{ label: 'Good soup?' }] }); return; }
+      const have = p.cargo[ID['Badge']] ?? 0;
+      if (have) gift.unshift({ label: `Give him ${BADGES} badges (you have ${have})`, main: false, go: () => { if (this.game.giveBadges()) { this.sound.buy(); this.onSave(); this.talk({ who: 'kest', text: KEST_BADGES, opts: [{ label: 'At ease, Warden' }] }); } else this.talk({ who: 'kest', text: 'That is a start. It takes three badges to relieve a warden. They will be down in the Red Decks, where the officers were.', opts: [{ label: 'I will look' }] }); } });
       this.talk({ who: 'kest', text: first ? KEST.first : KEST.again[i].replace('%', String(p.copy)), opts: [...gift, { label: 'Read the visitor book', main: false, go: () => this.talk({ who: 'kest', text: KEST.book, opts: [{ label: 'Close the book' }] }) }, { label: 'Goodbye' }] });
     },
     graves: () => {
@@ -270,7 +274,45 @@ export class UI {
     },
     hive: () => this.bees(),
     train: () => this.board(),
+    copy: () => this.copy17(),
+    reactor: () => this.reactor(),
+    arch: () => this.archTalk(),
+    aster: () => this.asterTalk(),
   };
+
+  private archTalk(first = false) {
+    this.talk({ who: 'arch', text: first ? ARCH.first : ARCH.again, opts: [
+      { label: 'Fight him', main: true, go: () => { this.close(); this.game.startFight(); this.say(null, 'His shield holds until you pull a control rod. Drive into the one that glows, then hit him.'); } }, { label: 'Back away politely', main: false }] });
+  }
+
+  private copy17(text?: string) {
+    const g = this.game, p = g.p, first = !p.said.includes('copy');
+    if (first) p.said.push('copy');
+    const sweet = TASTY.filter((n) => p.cargo[ID[n]]);
+    this.talk({ who: 'copy', text: text ?? (first ? COPY17.first.replace('%', String(p.copy)) : p.friend ? COPY17.idle[this.idleLine++ % COPY17.idle.length] : COPY17.ask), opts: [
+      ...(!p.friend && sweet.length ? [{ label: `Give them the ${sweet[0].toLowerCase()}`, go: () => { g.treat17(); this.sound.coins(); this.onSave(); this.copy17(COPY17.treat); } }] : []),
+      { label: first ? 'Why did you stop?' : 'Goodbye', go: first ? () => this.copy17(COPY17.idle[0] + ' ' + COPY17.ask) : undefined }] });
+  }
+
+  private reactor() {
+    const g = this.game, p = g.p, have = Math.min(4, p.cargo[ID['Control rod']] ?? 0);
+    if (!p.reactor) {
+      const slimes = g.slimesInReactor(), ok = !slimes && g.need(REACTOR, p.cargo);
+      this.talk({ who: slimes ? 'slime' : 'iris', text: slimes ? REACTOR_TEXT.slimes : REACTOR_TEXT.rods.replace('%', String(have)), opts: [
+        { label: 'Put the rods in', off: !ok, go: () => { g.startReactor(); this.sound.buy(); this.onSave(); this.talk({ who: 'iris', text: REACTOR_TEXT.on, opts: [{ label: 'Listen for a while' }] }); } }, { label: 'Not yet', main: !ok }] });
+      return;
+    }
+    const to = (k: 'ship' | 'camp' | 'murmur' | 'quarters', label: string) => ({ label, main: false, go: () => { this.close(); g.lift(k); this.onSave(); } });
+    this.talk({ who: 'iris', text: 'Everything is charged. The lifts go wherever you have a base.', opts: [to('ship', 'The ship'), ...(p.camp ? [to('camp', 'Camp Tallow')] : []), ...(p.words.length >= 5 ? [to('murmur', 'Murmur')] : []), ...(p.quarters ? [to('quarters', 'Deck 9')] : []), { label: 'Keep digging', main: true }] });
+  }
+
+  private asterTalk() {
+    const g = this.game, p = g.p, have = p.cargo[ID['Superconductor']] ?? 0, first = !p.said.includes('aster');
+    if (first) p.said.push('aster');
+    if (p.aster) { this.talk({ who: 'aster', text: 'I LOVE THE GROUND! ' + (p.flown === p.trips ? 'One flight per trip. I need to look at the ground for a bit.' : 'Ready when you are. Open your inventory and send me off!'), opts: [{ label: 'Carry on, Pilot' }] }); return; }
+    this.talk({ who: 'aster', text: first ? ASTER.first : ASTER.net, opts: [
+      ...(first ? [{ label: 'Can I help?', go: () => this.asterTalk() }] : [{ label: `Hang up a net (${Math.min(NET, have)} of ${NET} superconductors)`, off: have < NET, go: () => { g.catchAster(); this.sound.buy(); this.onSave(); this.talk({ who: 'aster', text: ASTER.done, opts: [{ label: 'Welcome back' }] }); } }]), { label: 'Hold on', main: false }] });
+  }
 
   private tansy(text?: string) {
     const g = this.game, p = g.p, n = p.tansy;
@@ -320,8 +362,8 @@ export class UI {
       this.talk({ who: 'conductor', text: CONDUCTOR.ticket, opts: [{ label: 'Buy a ticket: 500 credits', off: p.credits < 500, go: () => { g.buyTicket(); this.sound.buy(); this.onSave(); this.board(); } }, { label: 'Stay on the platform', main: p.credits < 500 }] });
       return;
     }
-    const go = (to: 'ship' | 'quarters' | 'hive' | 'graves', label: string) => ({ label, main: false, go: () => { this.close(); g.ride(to); this.onSave(); } }), m = g.menu, seen = (r: 'hive' | 'graves') => { const q = g.world.rooms[r]; return g.explored[(q.y >> 2) * (W / 4) + ((q.x + q.w / 2) >> 2)]; };
-    this.talk({ who: 'conductor', text: CONDUCTOR.aboard, opts: [go('quarters', 'Deck 9 Quarters'), ...(seen('hive') ? [go('hive', 'The Honey Works')] : []), ...(seen('graves') ? [go('graves', 'The Machine Graveyard')] : []), go('ship', 'All the way up, to the ship'),
+    const go = (to: 'ship' | 'quarters' | 'hive' | 'graves' | 'copy' | 'reactor' | 'lineB', label: string) => ({ label, main: false, go: () => { this.close(); g.ride(to); this.onSave(); } }), m = g.menu, seen = (r: 'hive' | 'graves' | 'copy' | 'reactor') => { const q = g.world.rooms[r]; return g.explored[(q.y >> 2) * (W / 4) + ((q.x + q.w / 2) >> 2)]; };
+    this.talk({ who: 'conductor', text: CONDUCTOR.aboard + ' We charge machines on board. It is in the price.', opts: [go('quarters', 'Deck 9 Quarters'), ...(seen('hive') ? [go('hive', 'The Honey Works')] : []), ...(seen('graves') ? [go('graves', 'The Machine Graveyard')] : []), ...(p.said.includes('lineB') ? [go('lineB', 'Line B, 3,400 m')] : []), ...(seen('copy') ? [go('copy', 'Copy 17')] : []), ...(seen('reactor') ? [go('reactor', 'The Quiet Reactor')] : []), go('ship', 'All the way up, to the ship'),
       { label: `Dining car, today: ${ITEMS[m.id].name.toLowerCase()} (${num(m.price)})`, main: false, off: p.dined === p.trips || p.credits < m.price, go: () => { if (g.dine()) this.sound.coins(); this.board(); } }, { label: 'Stay on the platform' }] });
   }
 
@@ -336,7 +378,7 @@ export class UI {
     this.show('log', '', box, () => (back ? this.ship('crew') : this.close()));
   }
 
-  theEnd(at: 'deck' | 'bell') { this.talk({ who: 'iris', text: at === 'deck' ? DECK_5 : THE_END, opts: [{ label: 'Keep digging' }] }); }
+  theEnd(at: 'deck' | 'bell' | 'glass') { this.talk({ who: 'iris', text: at === 'deck' ? DECK_5 : at === 'bell' ? FURNACE_DOOR : THE_END, opts: [{ label: 'Keep digging' }] }); }
 
   printed(why: string) {
     const p = this.game.p, reason = why === 'air' ? 'The air ran out, and you fell asleep.' : 'The hull gave up, and you fell asleep.';
@@ -357,7 +399,7 @@ export class UI {
       el('header', {}, el('h2', {}, 'The Halcyon'), el('span', { class: 'mute' }, 'Charged, repaired and full of air'), g.has('credits') && el('span', { class: 'money' }, `${num(p.credits)} credits`)),
       el('div', { class: 'tabs', role: 'tablist' }, ...tabs.map(([k, n]) => el('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), on: () => this.ship(k) }, n))), body,
       el('footer', {}, el('p', {}, Object.keys(p.cargo).length ? `On board: ${Object.entries(p.cargo).map(([i, n]) => `${n} ${ITEMS[+i].name.toLowerCase()}`).join(', ')}` : ''),
-        Object.keys(p.cargo).length > 0 && btn('Unload', () => { g.unload(); this.ship(); }), p.camp && btn('Lift to Camp Tallow', () => { this.close(); g.lift('camp'); this.onSave(); }), p.words.length >= 5 && btn('Root to Murmur', () => { this.close(); g.lift('murmur'); this.onSave(); }), p.quarters && btn('Lift to Deck 9', () => { this.close(); g.lift('quarters'); this.onSave(); }), btn('Leave the ship', leave, { go: tab !== 'sell' || !Object.keys(p.store).length }))), leave);
+        Object.keys(p.cargo).length > 0 && btn('Unload', () => { g.unload(); this.ship(); }), p.camp && btn('Lift to Camp Tallow', () => { this.close(); g.lift('camp'); this.onSave(); }), p.words.length >= 5 && btn('Root to Murmur', () => { this.close(); g.lift('murmur'); this.onSave(); }), p.quarters && btn('Lift to Deck 9', () => { this.close(); g.lift('quarters'); this.onSave(); }), p.reactor && btn('Lift to the Reactor', () => { this.close(); g.lift('reactor'); this.onSave(); }), btn('Leave the ship', leave, { go: tab !== 'sell' || !Object.keys(p.store).length }))), leave);
     $('#panel').dataset.tab = tab;
     if (same) body.scrollTop = old;
   }
@@ -390,7 +432,7 @@ export class UI {
   /** Every part on the machine, with its picture and level. */
   private fitted() {
     const p = this.game.p;
-    return el('div', { class: 'gear' }, ...(Object.keys(START) as Part[]).filter((k) => p.parts[k]).map((k) => el('div', {}, gearIcon(k), `${PARTS[k]} ${p.parts[k]}`)), p.rebreather && el('div', {}, gearIcon('rebreather'), 'Rebreather'), p.ribs && el('div', {}, gearIcon('ribs'), 'Ribbed hull'), p.lining && el('div', {}, gearIcon('lining'), 'Lead lining'));
+    return el('div', { class: 'gear' }, ...(Object.keys(START) as Part[]).filter((k) => p.parts[k]).map((k) => el('div', {}, gearIcon(k), `${PARTS[k]} ${p.parts[k]}`)), p.rebreather && el('div', {}, gearIcon('rebreather'), 'Rebreather'), p.ribs && el('div', {}, gearIcon('ribs'), 'Ribbed hull'), p.lining && el('div', {}, gearIcon('lining'), 'Lead lining'), p.boron && el('div', {}, gearIcon('boron'), 'Boron hull'));
   }
 
   private gunsPage(): Kid[] {
@@ -399,7 +441,7 @@ export class UI {
       const q = WEAPONS[k], own = p.owned.includes(k), open = g.reached(q.zone);
       return el('div', { class: 'card' }, gearIcon(k, true), el('b', {}, q.name), el('small', {}, q.what), el('small', {}, `Damage ${q.dmg}, ${q.power} power per shot`),
         own ? el('div', { style: 'display:flex;gap:6px' }, ...([0, 1] as const).map((s) => btn(p.slots[s] === k ? (s ? 'On right' : 'On left') : s ? 'Right' : 'Left', () => { g.fit(k, s); this.ship(); }, { go: p.slots[s] === k })))
-          : open ? btn(`${num(g.cost(q.price))} credits`, () => { if (g.buyWeapon(k)) { this.sound.buy(); this.onSave(); this.ship(); } }, { go: p.credits >= g.cost(q.price), off: p.credits < g.cost(q.price) }) : el('small', {}, `For sale once you reach ${ZONES[q.zone].name}`));
+          : open ? btn(`${num(g.cost(q.price, k))} credits`, () => { if (g.buyWeapon(k)) { this.sound.buy(); this.onSave(); this.ship(); } }, { go: p.credits >= g.cost(q.price, k), off: p.credits < g.cost(q.price, k) }) : el('small', {}, `For sale once you reach ${ZONES[q.zone].name}`));
     }))];
   }
 
@@ -413,6 +455,8 @@ export class UI {
       p.rebreather ? el('p', { class: 'ok', style: 'margin:8px 0' }, 'Built and fitted') : el('div', {}, this.need(REBREATHER, p.store), btn('Build the Rebreather', () => { if (g.buildRebreather()) { this.sound.buy(); this.onSave(); this.ship(); } }, { go: true, off: !g.need(REBREATHER) })),
       p.said.includes('crush') && el('div', {}, el('div', { style: 'display:flex;gap:12px;align-items:center;margin-top:20px' }, gearIcon('ribs', true), el('h3', { class: 'sect', style: 'margin:0' }, 'Ribbed hull')), el('p', {}, 'Lets the machine go through the Crush, the grey layer around 1,400 m. Built once, yours for ever.'),
         p.ribs ? el('p', { class: 'ok', style: 'margin:8px 0' }, 'Built and fitted') : el('div', {}, this.need(RIBS, p.store), btn('Build the Ribbed hull', () => { if (g.buildRibs()) { this.sound.buy(); this.onSave(); this.ship(); } }, { go: true, off: !g.need(RIBS) }))),
+      p.said.includes('bell') && el('div', {}, el('div', { style: 'display:flex;gap:12px;align-items:center;margin-top:20px' }, gearIcon('boron', true), el('h3', { class: 'sect', style: 'margin:0' }, 'Boron hull')), el('p', {}, 'Lets the machine go through the furnace door at 3,000 m. Built once, yours for ever.'),
+        p.boron ? el('p', { class: 'ok', style: 'margin:8px 0' }, 'Built and fitted') : el('div', {}, this.need(BORON, p.store), btn('Build the Boron hull', () => { if (g.buildBoron()) { this.sound.buy(); this.onSave(); this.ship(); } }, { go: true, off: !g.need(BORON) }))),
       p.said.includes('deck') && el('div', {}, el('div', { style: 'display:flex;gap:12px;align-items:center;margin-top:20px' }, gearIcon('lining', true), el('h3', { class: 'sect', style: 'margin:0' }, 'Lead lining')), el('p', {}, 'Lets the machine go through the hot wall at 2,200 m, and halves all radiation. Built once, yours for ever.'),
         p.lining ? el('p', { class: 'ok', style: 'margin:8px 0' }, 'Built and fitted') : el('div', {}, this.need(LINING, p.store), btn('Build the Lead lining', () => { if (g.buildLining()) { this.sound.buy(); this.onSave(); this.ship(); } }, { go: true, off: !g.need(LINING) }))),
       p.rebreather && !p.camp && el('div', {}, el('h3', { class: 'sect' }, 'Parts for Camp Tallow'), el('p', {}, 'The camp is just below Dead Air. These have to travel in your cargo hold.'), this.need(CAMP_REPAIR, p.store), btn('Load the parts', () => { for (const [n, k] of CAMP_REPAIR) g.loadUp(ID[n], Math.max(0, k - (p.cargo[ID[n]] ?? 0))); this.ship(); }, { off: !g.need(CAMP_REPAIR) })),
@@ -437,7 +481,7 @@ export class UI {
   private crewPage(): Kid[] {
     const p = this.game.p, o = [...OKONJO].sort((a, b) => a.at - b.at).filter((q) => p.record >= q.at && (q.at !== 640 || p.said.includes('ambrose'))).pop()!;
     const line = (f: Face, text: string) => el('div', { style: 'display:flex;gap:16px;align-items:flex-start;margin-bottom:22px' }, el('div', { style: 'flex:none' }, Object.assign(face(f), { style: face(f).getAttribute('style') + ';width:96px;height:96px;background-size:auto 96px' })), el('div', {}, el('b', { style: 'font-size:26px;color:var(--ice)' }, NAMES[f]), el('p', { style: 'font-size:18px;max-width:56ch' }, text)));
-    const iris = p.truth ? 'I counted again. You are the first one who said thank you.' : p.graves ? '...' : p.said.includes('deck') ? 'A painted wall. I am sure there is a normal explanation. I am looking for it. Please do not read the letters out loud.' : p.words.length ? 'The mushroom and I spoke on the radio. It asked how I am. Nobody asks that. I said: operational.' : p.copy > 44 ? `The number on your door says ${p.copy}. I would not worry about it. I do, but that is my job.` : p.camp ? 'I found the crew list of Camp Tallow. Your name is on it. It is a common name.' : p.said.includes('ambrose') ? 'You met somebody in a garden. There is no garden on my plans. There is no "on" on my plans, below 200 metres.' : 'Nine hundred people are asleep behind me. I read them the depth numbers at night. They like the big ones.';
+    const iris = p.arch ? 'The furnace runs without him, and he sleeps. I have told the nine hundred. In my way. I dimmed the lamps by one percent, slowly.' : p.truth ? 'I counted again. You are the first one who said thank you.' : p.graves ? '...' : p.said.includes('deck') ? 'A painted wall. I am sure there is a normal explanation. I am looking for it. Please do not read the letters out loud.' : p.words.length ? 'The mushroom and I spoke on the radio. It asked how I am. Nobody asks that. I said: operational.' : p.copy > 44 ? `The number on your door says ${p.copy}. I would not worry about it. I do, but that is my job.` : p.camp ? 'I found the crew list of Camp Tallow. Your name is on it. It is a common name.' : p.said.includes('ambrose') ? 'You met somebody in a garden. There is no garden on my plans. There is no "on" on my plans, below 200 metres.' : 'Nine hundred people are asleep behind me. I read them the depth numbers at night. They like the big ones.';
     return [p.logs > 0 && el('div', { style: 'margin-bottom:18px' }, btn(`Read the crew logs (${p.logs} of ${LOGS.length})`, () => this.log(p.logs - 1, true))), line('iris', iris), line('okonjo', o.text), el('p', { class: 'mute' }, `Deepest so far: ${num(p.record)} m. Trips: ${p.trips}. Pieces sold: ${num(p.sold)}. Copies used: ${p.copy - 41}.`)];
   }
 
@@ -457,7 +501,7 @@ export class UI {
     const gun = (k: WeaponId, where: string) => el('div', { class: 'card gun' }, gearIcon(k, true), el('div', {}, el('b', {}, WEAPONS[k].name), el('br'), el('small', {}, `${where}. Damage ${WEAPONS[k].dmg}, ${WEAPONS[k].power} power`)));
     const guns = [...p.slots.map((k, i) => k && gun(k, i ? 'Right click' : 'Left click')), ...p.owned.filter((k) => !p.slots.includes(k)).map((k) => gun(k, 'On the ship'))].filter((k) => !!k);
     this.show('cargo', '', el('div', { class: 'box', style: 'width:min(720px,100%)', role: 'dialog', 'aria-label': 'Inventory' }, el('header', {}, el('h2', {}, 'Inventory'), el('span', { class: 'money' }, `${g.usedSlots} of ${g.maxSlots} slots`)),
-      el('div', { class: 'body' }, el('h3', { class: 'sect' }, 'Cargo'), el('div', { class: 'slots' }, ...cells), el('div', { class: 'about' }, about),
+      el('div', { class: 'body' }, el('h3', { class: 'sect' }, 'Cargo'), el('div', { class: 'slots' }, ...cells), el('div', { class: 'about' }, about), p.aster && !g.docked && ids.length > 0 && btn(p.flown === p.trips ? 'Aster has flown this trip' : 'Aster: fly everything to the ship', () => { if (g.airmail()) { this.sound.coins(); this.onSave(); this.cargo(); } }, { off: p.flown === p.trips }),
         el('h3', { class: 'sect' }, 'Weapons'), guns.length ? el('div', { class: 'cards' }, ...guns) : el('p', { class: 'mute' }, 'None yet. The ship sells a flare gun.'), el('h3', { class: 'sect' }, 'Machine'), this.fitted()),
       el('footer', {}, el('p', {}, 'Five of the same ore share one slot.'), btn('Close', () => this.close(), { go: true }))), () => this.close());
     if (sel !== null && !ITEMS[sel].eat) (document.querySelector('.slot[aria-pressed=true]') as HTMLElement).focus({ preventScroll: true });
@@ -468,11 +512,11 @@ export class UI {
     const x0 = Math.max(0, Math.min(W - 260, Math.floor(p.x) - 130)), vw = 260;
     c.id = 'map'; c.width = vw; c.height = low;
     const q = c.getContext('2d')!, im = q.createImageData(vw, low), d = im.data;
-    const col = [[46, 62, 84], [26, 66, 128], [22, 72, 74], [74, 34, 110], [50, 62, 112]], open = [[176, 202, 222], [126, 190, 240], [130, 206, 176], [214, 150, 240], [168, 184, 232]];
+    const col = [[46, 62, 84], [26, 66, 128], [22, 72, 74], [74, 34, 110], [50, 62, 112], [104, 36, 34]], open = [[176, 202, 222], [126, 190, 240], [130, 206, 176], [214, 150, 240], [168, 184, 232], [255, 176, 130]];
     for (let y = 0; y < low; y++) for (let x = 0; x < vw; x++) {
       const X = x + x0, i = (y * vw + x) * 4;
       if (!g.explored[(y >> 2) * (W / 4) + (X >> 2)]) continue;
-      const t = w.get(X, y), z = w.zone(X, y), v = t === AIR ? open[z] : t === BRINE ? [60, 150, 150] : t === DEAD ? [214, 130, 30] : t === PRESS ? [120, 112, 140] : t === FLESH ? [150, 66, 108] : t === GROWTH ? [120, 70, 150] : t === HOT ? [130, 170, 50] : t === WAX ? [170, 104, 24] : col[z];
+      const t = w.get(X, y), z = w.zone(X, y), v = t === AIR ? open[z] : t === BRINE ? [60, 150, 150] : t === DEAD ? [214, 130, 30] : t === PRESS ? [120, 112, 140] : t === FLESH ? [150, 66, 108] : t === GROWTH ? [120, 70, 150] : t === HOT ? [130, 170, 50] : t === LAVA ? [255, 110, 20] : t === CLOUD ? [90, 116, 190] : t === WAX ? [170, 104, 24] : col[z];
       d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; d[i + 3] = 255;
     }
     q.putImageData(im, 0, 0);
@@ -485,7 +529,7 @@ export class UI {
     if (seen(R.camp)) { dot(R.camp.x + 6, R.camp.y + 3, '#ffb04a', 6); legend.push(['#ffb04a', 'Camp Tallow']); }
     if (seen(R.murmur)) { dot(R.murmur.x + 7, R.murmur.y + 3, '#ff8ac0', 6); legend.push(['#ff8ac0', 'Murmur']); }
     if (seen(R.truffle)) { dot(R.truffle.x + 12, R.truffle.y + 5, '#ff5a4f', 6); legend.push(['#ff5a4f', 'Old Truffle']); }
-    for (const [id, c, n] of [['tansy', '#6aa8ff', 'Tansy'], ['quarters', '#ffd8a0', 'Deck 9'], ['kest', '#7ad8b0', 'Warden Kest'], ['graves', '#c8ced8', 'The Machine Graveyard'], ['hive', '#f0ac2e', 'The Honey Works']] as const) if (seen(R[id])) { dot(R[id].x + R[id].w / 2, R[id].y + 3, c, 6); legend.push([c, n]); }
+    for (const [id, c, n] of [['tansy', '#6aa8ff', 'Tansy'], ['quarters', '#ffd8a0', 'Deck 9'], ['kest', '#7ad8b0', 'Warden Kest'], ['graves', '#c8ced8', 'The Machine Graveyard'], ['hive', '#f0ac2e', 'The Honey Works'], ['copy', '#e8dcc0', 'Copy 17'], ['reactor', '#8df0c0', 'The Quiet Reactor'], ['arch', '#a878ff', 'The Archsorcerer']] as const) if (seen(R[id])) { dot(R[id].x + R[id].w / 2, R[id].y + 3, c, 6); legend.push([c, n]); }
     if (p.lake && !p.fish) { dot(p.lake.x + 15, p.lake.y + 5, '#6a9cff', 6); legend.push(['#6a9cff', 'The Old Fish']); }
     const full = p.wrecks.filter((s) => Object.keys(s.bag).length);
     for (const s of p.wrecks) dot(s.x, s.y, full.includes(s) ? '#ff7a62' : '#7389a2');

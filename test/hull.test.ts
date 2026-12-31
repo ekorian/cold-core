@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'bun:test';
-import { BATTERY, BOTTOM, FOES, ID, LINING, QUARTERS, SHIP_X, TRACK, W, WALL, WEAPONS, WORKERS } from '../src/data.ts';
+import { BATTERY, FOES, FURNACE, ID, LINING, QUARTERS, SHIP_X, TRACK, W, WALL, WEAPONS, WORKERS } from '../src/data.ts';
 import { Game, newProgress, type Ev, type Foe } from '../src/sim.ts';
 import { LOGS } from '../src/story.ts';
-import { AIR, DOOR, HOT, HULL, makeWorld, ORE, World } from '../src/world.ts';
+import { AIR, bytesToText, DOOR, HOT, HULL, makeWorld, ORE, World } from '../src/world.ts';
 import { cave, deep, fresh, run } from './helpers.ts';
 
 const ready = (g: Game) => { deep(g); Object.assign(g.p, { ribs: true, fish: true, rebreather: true, lining: true }); Object.assign(g.p.parts, { drill: 4, hull: 2, battery: 3, oxygen: 3, jets: 2 }); g.p.hull = 5; g.p.power = 400; g.p.oxygen = 900; g.p.gauges.push('rad'); };
@@ -27,7 +27,7 @@ test('the painted wall and the hot rock are one closed layer that needs the Lead
   for (const [n] of LINING) assert.ok(g.world.countAboveGate(n) > 0 || g.world.t.includes(ORE + ID[n]));
   g.p.lining = true;
   assert.equal(g.hardness(200, WALL + 1), 5);
-  for (let x = 0; x < W; x++) assert.equal(g.hardness(x, BOTTOM), 99);
+  for (let x = 0; x < W; x++) assert.equal(g.hardness(x, FURNACE), 99);
 });
 
 test('every room and cabin in Hull Nine is complete and does not overlap another', () => {
@@ -216,8 +216,9 @@ test('version 0.2 saves load and keep their place', () => {
   run(g, 4, { down: true });
   const s = JSON.parse(g.save());
   for (const k of ['rad', 'lining', 'quarters', 'cabins', 'logs', 'graves', 'truth', 'spare', 'grave', 'tansy', 'spells', 'bees', 'returned', 'hiveShut', 'ticket', 'dined']) delete s.p[k];
-  s.seen = s.seen.slice(0, 40000);
+  s.seen = bytesToText(g.explored).slice(0, 40000); // the map used to be stored without packing
   const h = Game.load(JSON.stringify(s));
+  assert.deepEqual(h.explored.slice(0, 20000), g.explored.slice(0, 20000));
   assert.deepEqual(h.p.cabins, []);
   assert.equal(h.p.rad, 0);
   assert.ok(Math.abs(h.p.y - g.p.y) < 0.01);

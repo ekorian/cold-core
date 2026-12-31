@@ -3,7 +3,7 @@ import '@fontsource/barlow/latin-500.css';
 import './style.css';
 import { loadArt } from './art.ts';
 import { Sound } from './audio.ts';
-import { SHIP_X } from './data.ts';
+import { FURNACE, SHIP_X } from './data.ts';
 import { Controls } from './input.ts';
 import { Renderer } from './render.ts';
 import { Game, idle, newProgress, type Ev } from './sim.ts';
@@ -72,8 +72,8 @@ async function boot() {
     else if (e.e === 'unlock') { ui.say(null, UNLOCK[e.id]); save(); } else if (e.e === 'boss') { ui.boss(e.kind, e.what); save(); } else if (e.e === 'dead') { view.snap(game); ui.printed(e.why); save(); } else if (e.e === 'end') { ui.theEnd(e.at); save(); } else if (e.e === 'log') ui.log(e.n); else if (e.e === 'truth') truth = true; else if (e.e === 'dock') pendingDock = true;
   };
 
-  const LABEL = { ship: 'Open the ship', garden: 'Talk to Old Ambrose', bertha: 'Talk to Bertha', camp: 'Camp Tallow', murmur: 'Talk to Murmur', truffle: 'Talk to Old Truffle', other: 'Look inside', tansy: 'Talk to Tansy', quarters: 'Deck 9 Quarters', kest: 'Talk to Warden Kest', graves: 'Look around', hive: 'Talk to Accountant Two', door: 'Open the sealed door', train: 'Board the Night Train', locker: 'Open the locker' };
-  let last = performance.now(), left = 0;
+  const LABEL = { ship: 'Open the ship', garden: 'Talk to Old Ambrose', bertha: 'Talk to Bertha', camp: 'Camp Tallow', murmur: 'Talk to Murmur', truffle: 'Talk to Old Truffle', other: 'Look inside', tansy: 'Talk to Tansy', quarters: 'Deck 9 Quarters', kest: 'Talk to Warden Kest', graves: 'Look around', hive: 'Talk to Accountant Two', door: 'Open the sealed door', train: 'Board the Night Train', copy: 'Talk to Copy 17', reactor: 'The Quiet Reactor', arch: 'Talk to the Archsorcerer', aster: 'Talk to Pilot Aster', locker: 'Open the locker' };
+  let last = performance.now(), left = 0, bellAt = 0;
   const loop = (now: number) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -104,6 +104,7 @@ async function boot() {
       on: run && keys.touch, near: near ? LABEL[near] : null, ice: game.has('oxygen') && !!p.cargo[1] && p.oxygen < game.maxOxygen - 15, scan: p.parts.scanner > 0 && p.y > 1, lamp: p.y > 20 ? p.lamp : null,
       rope: p.y > 40 && !game.docked && p.power < game.maxPower * 0.25, cargo: game.has('cargo'), map: game.has('depth'), guns: p.slots.map((k) => (k ? gearIcon(k) : null)), gunKey: p.slots.join(),
     });
+    if (run && p.y > FURNACE - 20 && Math.floor(game.time / 9) !== bellAt) { bellAt = Math.floor(game.time / 9); if (bellAt % 5 === 0) sound.toll(Math.max(0.03, 0.2 - Math.abs(p.y - 3850) / 6000)); }
     sound.loop(run && game.dig.dir !== null, run && game.jets, game.dig.k);
     if (playing) { ui.hud(goal!.text); ui.tick(run || ui.open === 'talk' ? dt : 0); }
     requestAnimationFrame(loop);

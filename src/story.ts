@@ -1,7 +1,7 @@
 import type { MachineId, DriverId } from './data.ts';
 
-export type Face = 'iris' | 'okonjo' | 'ambrose' | 'bertha' | 'fish' | 'murmur' | 'truffle' | 'kest' | 'tansy' | 'conductor' | 'bee';
-export const NAMES: Record<Face, string> = { iris: 'IRIS', okonjo: 'Dr. Okonjo', ambrose: 'Old Ambrose', bertha: 'Bertha', fish: 'The Old Fish', murmur: 'Murmur', truffle: 'Old Truffle', kest: 'Warden Kest', tansy: 'Tansy', conductor: 'The Conductor', bee: 'Accountant Two' };
+export type Face = 'iris' | 'okonjo' | 'ambrose' | 'bertha' | 'fish' | 'murmur' | 'truffle' | 'kest' | 'tansy' | 'conductor' | 'bee' | 'arch' | 'copy' | 'aster' | 'slime';
+export const NAMES: Record<Face, string> = { iris: 'IRIS', okonjo: 'Dr. Okonjo', ambrose: 'Old Ambrose', bertha: 'Bertha', fish: 'The Old Fish', murmur: 'Murmur', truffle: 'Old Truffle', kest: 'Warden Kest', tansy: 'Tansy', conductor: 'The Conductor', bee: 'Accountant Two', arch: 'The Archsorcerer', copy: 'Copy 17', aster: 'Pilot Aster', slime: 'A lava slime' };
 
 /** One line on the radio. Each key is said once per save. */
 export const RADIO: Record<string, string> = {
@@ -44,6 +44,16 @@ export const RADIO: Record<string, string> = {
   horn: 'Was that a horn?',
   hive: 'Bees. A whole deck of them, with a reception desk. Please do not hit anybody. They keep records.',
   lostBee: 'That bee has a badge. It works at the Honey Works, around 2,700 metres. I think it would like a lift home.',
+  boron: 'This door is hotter than the lead can take. A Boron hull would do it. The violet crystals and the green salt are both in Hull Nine.',
+  hard5: 'Scorched steel. Drill 5 goes through it. Drill 4 makes a nice sound.',
+  z5: 'The Red Decks. A hundred and eighty degrees, a strong smell of soup, and a bell. The cooler is on, and it is not happy.',
+  lava: 'That is lava. It is exactly as bad as it looks. Out, out, out.',
+  frozen: 'It is minus twenty in here, inside a furnace. That is a thunderstorm, and it has stopped. Please take the lightning gently.',
+  storm4: 'The lightning is humming. You have taken a lot of it. There are six bolts, and I think it is counting.',
+  stormOn: 'It remembered. The storm has started again. Watch for the bright spots on the floor and do not stand on them.',
+  lineB: 'Rails again, at 3,400 metres. Line B. The train charges you while you ride. Somebody has swept the platform.',
+  archFirst: 'The way down is locked, with a spell and a padlock. The key belongs to whoever rings that bell.',
+  glass: 'Below this the rock turns to glass, and the glass is full of pictures. One of them is of my own keyboard, from the front.',
   bell: 'I can hear a bell from below. It is noon, apparently. It is noon every nine minutes.',
   flower: 'Ambrose says his hat will tell you about each trip. I checked. It is a hat.',
 };
@@ -66,6 +76,9 @@ export const OKONJO = [
   { at: 1850, text: 'One mushroom with weather inside. If it is asleep, feed it something sweet. Biogel, I think. Five should do.' },
   { at: 2300, text: 'So the sorcerers live in a spaceship and think the lifts are magic. I explained lifts to one on the radio. They wrote it down as a poem.' },
   { at: 2700, text: 'I analysed the honey. It is honey. I analysed it again, with toast.' },
+  { at: 3040, text: 'I asked for a lava slime in a jar. The jar is gone. The table is gone. The slime is very pleased with itself.' },
+  { at: 3480, text: 'You found somebody down there with your face and a kettle. I have questions. Mostly about the kettle.' },
+  { at: 3890, text: 'Glass that remembers. If it shows you something with me in it, I was not singing. That was the microscope.' },
   { at: 2990, text: 'Forty-one diggers, all with your seat position. I checked your file. It has one page, and the page is new.' },
   { at: 2190, text: 'Paint. In our colour. With a deck number, in our handwriting. I am going to need the big notebook.' },
   { at: 1300, text: 'I compared the voice in the signal with your voice. I would like to run it again before I say anything.' },
@@ -123,6 +136,33 @@ export const CONDUCTOR = {
   aboard: 'All aboard. That is you. I have never missed a stop. Nobody has ever got off at one, either. Where to?',
 };
 
+export const COPY17 = {
+  first: 'Oh. A new one. What number are they up to? %? They are getting quicker. Sit down. I am seventeen. I stopped here, and I kept the kettle.',
+  idle: ['I got further than you, once. That is why I stopped.', 'She says forty days. She said forty days to me too. That was a long time ago.', 'The one who started it is still down there. At the bottom, under the sky. I could not look them in the face. It is my face.'],
+  ask: 'I have not tasted anything but steam for ninety years. If you ever find something sweet, think of me.',
+  treat: 'Is that... oh. Oh, that is good. All right. There is a plasma lance in my old digger, and I told your ship to sell it to you for half. And listen: further down, in the glass, there is a memory of the first day. Look at it. Somebody should.',
+};
+
+export const REACTOR_TEXT = {
+  slimes: 'The Quiet Reactor. It has not hummed in 300 years. There are slimes sleeping in it, because it is still a little warm. They have to leave first.',
+  rods: 'It is empty now. With 4 control rods (% on board) it would run again: free charge everywhere in the Red Decks, and lifts between all your bases.',
+  on: 'It hums. In tune, with the signal. The lifts are awake. I can feel every floor. That is a strange sentence for a computer.',
+};
+
+export const ASTER = {
+  first: 'HELLO! Sorry. I shout. I ejected eighty years ago, and I am still falling. One centimetre an hour. I have had time to think about my landing.',
+  net: 'If somebody hung a net of superconductor under me, five pieces would do, I would just stop. I would like to stop. Then I could fly things for you!',
+  done: 'I STOPPED! Oh, the ground. Hello, ground. Right. Once per trip, tell me from your inventory, and I fly everything you carry up to the ship. I never drop anything. Except me.',
+};
+
+export const ARCH = {
+  first: 'WHO rings back at my bell? I ring it at noon, so the furnace does not feel alone. It has been noon for three hundred years. And you come through my DOOR. With a DRILL.',
+  again: 'You again. The furnace asked about you. I told it you were rude.',
+  beaten: 'Stop. Stop! I am out of hats. ... You pulled the rods, and it did not go out. It is still warm. I thought it needed me. I have not slept since my grandfather. Take the cart. Take the padlock key. If you go down there, tell the one at the switch that we kept the lights on.',
+};
+
+export const KEST_BADGES = 'Three badges! Commander, Second Commander, and Toast. That makes you... let me see... my superior. I have waited so long to be told to leave. The door? It is a broom cupboard. I looked, once. I will come and guard your apartment instead. I bring soup.';
+
 export const BEES = {
   first: 'Four hundred and six, four hundred and seven, four hundred and... oh. A visitor. I am Accountant Two. Accountant One is on holiday. Since the crash. One, two, three...',
   idle: 'We are six workers short. They went out for flowers and turned left. If you find them, bring them home. And we pay triple for frozen bugs and seed cores. Do not ask what for.',
@@ -166,6 +206,7 @@ export const UNLOCK: Record<MachineId | DriverId, string> = {
   digger: '', miner: '',
   spider: 'New machine: Spider Legs. Change it in the garage at the ship.',
   cap: 'New machine: Toadstool. It heals one hit per trip. Change it in the garage at the ship.',
+  hat: 'New machine: The Wizard\'s Cart. It floats, and lava leaves it alone.',
   bee: 'New machine: The Bumble. It nearly flies.',
   mage: 'New driver: The Apprentice. Weapons use less power.',
   witch: 'New driver: The Witch. Mushrooms last twice as long.',
@@ -177,6 +218,9 @@ export const UNLOCK: Record<MachineId | DriverId, string> = {
 export const DECK_5 = 'A painted wall, straight across the planet. White, a little scratched, and the letters are in your own language: DECK 5. '
   + 'My counter is clicking. You will need lead in the hull to go through, and a drill for steel. Somebody is walking up and down behind it.';
 
-export const THE_END = 'A hot steel door, and a bell behind it. The sorcerers call it the furnace. The plan of the ship calls it the furnace too. It is the first thing we have all agreed on. '
-  + 'It is very red down there, and very hot, and something is ringing for lunch. That is where the next chapter starts. '
-  + 'There is still plenty to find above this line.';
+export const FURNACE_DOOR = 'A hot steel door, and a bell behind it. The sorcerers call it the furnace. The plan of the ship calls it the furnace too. It is the first thing we have all agreed on. '
+  + 'It is very red down there, and very hot, and something is ringing for lunch. Lead will not be enough. The workshop is thinking about boron.';
+
+export const THE_END = 'The rock ends here. Below it there is glass, all the way down, and there are pictures in the glass. A kitchen. A birthday. Somebody in a yellow digger, laughing. '
+  + 'A book flies past on the other side, and then another one, and something very large and polite is trying to put them in order. That is where the next chapter starts. '
+  + 'There is still plenty to do above this line.';

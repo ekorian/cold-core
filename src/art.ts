@@ -28,7 +28,7 @@ export function stand(g: CanvasRenderingContext2D, name: Prop, x: number, floor:
 }
 
 /** Creatures look right in the sheet when `right` is true for them. */
-const FACES_RIGHT: Record<string, boolean> = { crab: false, spider: true, fish: true, bertha: true, ambrose: true, gnome: true, oldfish: true, mage: true, truffle: true, murmur: true, capling: true, sorcerer: false, bee: true, tansy: true, kest: true, conductor: true, fire: true };
+const FACES_RIGHT: Record<string, boolean> = { crab: false, spider: true, fish: true, bertha: true, ambrose: true, gnome: true, oldfish: true, mage: true, truffle: true, murmur: true, capling: true, sorcerer: false, bee: true, tansy: true, kest: true, conductor: true, fire: true, slime: true, slimelet: true, arch: false, copy: true, aster: true };
 export function sprite(g: CanvasRenderingContext2D, name: Sprite, frame: number, x: number, floor: number, left = false) {
   const [sy, w, h, n] = meta.sprites[name], i = ((Math.floor(frame) % n) + n) % n;
   g.save();

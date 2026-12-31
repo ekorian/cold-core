@@ -1,13 +1,13 @@
-import { FOES, H, ITEMS, MOODS, POD, SHIP_X, TRACK, W, WALL, ZONES } from './data.ts';
+import { BOTTOM, FOES, FURNACE, H, ID, ITEMS, MOODS, POD, SHIP_X, TRACKS, W, WALL, ZONES } from './data.ts';
 import { hash } from './rng.ts';
 import { BOSSES, type Ev, type Game } from './sim.ts';
-import { AIR, BRINE, DEAD, DOOR, FLESH, GROWTH, HEDGE, HOT, HULL, isOre, isSolid, ORE, PAINT, PLATE, PRESS, SOIL, WAX } from './world.ts';
+import { AIR, BRINE, CLOUD, DEAD, DOOR, FLESH, GROWTH, HEDGE, HOT, HULL, isOre, isSolid, LAVA, ORE, PAINT, PLATE, PRESS, RED, SOIL, WAX } from './world.ts';
 import { IMG, machine, META, MH, MW, prop, sprite, stand, type Prop } from './art.ts';
 
 const T = 32, CH = 8, CP = CH * T;
 const THEME = META.themes;
-const AMBIENT = [0.42, 0.38, 0.26, 0.5, 0.46];
-const DUST = ['#a9bccd', '#6cb4e4', '#4f9c84', '#b06ae0', '#a8b8e8'];
+const AMBIENT = [0.42, 0.38, 0.26, 0.5, 0.46, 0.5];
+const DUST = ['#a9bccd', '#6cb4e4', '#4f9c84', '#b06ae0', '#a8b8e8', '#ff9a5a'];
 const FONT = '"Jersey 10", monospace';
 
 interface Bit { x: number; y: number; vx: number; vy: number; t: number; c: string; s: number }
@@ -25,6 +25,7 @@ export class Renderer {
   private hive!: CanvasPattern;
   private bits: Bit[] = [];
   private pops: Pop[] = [];
+  private beams: { pts: { x: number; y: number }[]; t: number }[] = [];
   private arcs: { pts: { x: number; y: number }[]; t: number }[] = [];
   private shake = 0;
   private flash = 0;
@@ -103,6 +104,10 @@ export class Renderer {
     if (e.e === 'splash') for (const f of game.foes) if (f.kind === 'oldfish') spray(f.x, f.y - 1, 26, '#a8f0e0', 340);
     if (e.e === 'thud') this.shake = 0.25;
     if (e.e === 'hit') { this.shake = 0.3; this.flash = 0.25; }
+    if (e.e === 'beam') this.beams.push({ pts: e.pts, t: 0.25 });
+    if (e.e === 'strike') { this.arcs.push({ pts: [{ x: e.x, y: e.y - 12 }, { x: e.x + 1, y: e.y - 6 }, { x: e.x, y: e.y }], t: 0.2 }); spray(e.x, e.y, 14, '#ffe45a', 260); this.shake = Math.max(this.shake, 0.15); }
+    if (e.e === 'rod') spray(game.p.x, game.p.y - 1, 30, '#8df0e0', 320);
+    if (e.e === 'sizzle') spray(game.p.x, game.p.y, 26, '#ff9a2a', 330);
     if (e.e === 'arc') this.arcs.push({ pts: e.pts, t: 0.14 });
     if (e.e === 'dock') this.chunks.clear();
   }
@@ -112,7 +117,8 @@ export class Renderer {
     if (t === DEAD) return THEME.indexOf('amber');
     if (t === PRESS) return THEME.indexOf('hard');
     if (t === WAX) return THEME.indexOf('honey');
-    if (t === HOT || (y >= WALL && isOre(t) && (ITEMS[t - ORE].name === 'Radium salt' || ITEMS[t - ORE].name === 'Pitchblende'))) return THEME.indexOf('hot');
+    if (t === CLOUD || (y > FURNACE && isOre(t) && game.world.inStorm(x, y))) return THEME.indexOf('storm');
+    if (t === HOT || (y >= WALL && isOre(t) && (ITEMS[t - ORE].name === 'Radium salt' || ITEMS[t - ORE].name === 'Pitchblende' || t - ORE === ID['Uranium']))) return THEME.indexOf('hot');
     if (y > WALL && isOre(t) && game.world.inHive(x, y)) return THEME.indexOf('honey');
     if (t === HEDGE) return THEME.indexOf('hedge');
     if (t === SOIL) return THEME.indexOf('grass');
@@ -139,11 +145,12 @@ export class Renderer {
           let t = kind(cx, cy);
           const px = cx * 16, py = cy * 16;
           if ((cy >> 1) >= WALL + 3 && isOre(t) && THEME[this.theme(cx >> 1, cy >> 1, t, game)] === 'snow') t = HULL;
-          if (t === HULL) { this.steel(g, cx, cy, px, py, pass, solid, kind); continue; }
+          if ((cy >> 1) >= FURNACE + 9 && isOre(t) && THEME[this.theme(cx >> 1, cy >> 1, t, game)] === 'scorch') t = RED;
+          if (t === HULL || t === RED) { this.steel(g, cx, cy, px, py, pass, solid, kind); continue; }
           if (t === DOOR) { if (!pass) { g.fillStyle = '#1a2a54'; g.fillRect(px, py, 16, 16); g.fillStyle = '#4a66a8'; g.fillRect(px + (cx & 1 ? 0 : 3), py, 13, 16); g.fillStyle = '#ffd84a'; if (!(cy & 1)) g.fillRect(px + 6, py + 6, 4, 4); g.fillStyle = '#26315e'; g.fillRect(px, py + 15, 16, 1); } continue; }
           if (t === PAINT) t = PLATE;
           if (t === PLATE) {
-            if (!pass && !(cx & 1) && !(cy & 1)) prop(g, isSolid(w.get(cx >> 1, (cy >> 1) - 1)) ? 'plate' : 'platetop', px, py);
+            if (!pass && !(cx & 1) && !(cy & 1)) prop(g, (cy >> 1) > FURNACE ? 'redplate' : isSolid(w.get(cx >> 1, (cy >> 1) - 1)) ? 'plate' : 'platetop', px, py);
             continue;
           }
           const L = !solid(cx - 1, cy), R = !solid(cx + 1, cy), U = !solid(cx, cy - 1), D = !solid(cx, cy + 1);
@@ -184,17 +191,18 @@ export class Renderer {
   /** Hull steel: big riveted panels, with a bright edge where there is a corridor. */
   private steel(g: CanvasRenderingContext2D, cx: number, cy: number, px: number, py: number, pass: number, solid: (x: number, y: number) => boolean, kind: (x: number, y: number) => number) {
     if (!pass) {
-      const [sx, sy] = META.props.panel;
+      const [sx, sy] = META.props[kind(cx, cy) === RED || cy >= (FURNACE + 9) * 2 ? 'redpanel' : 'panel'];
       g.drawImage(IMG.props, sx + (((cx % 6) + 6) % 6) * 16, sy + (cy % 4) * 16, 16, 16, px, py, 16, 16);
       g.fillStyle = 'rgba(12,18,48,.5)';
       g.fillRect(px, py, 16, 16);
       return;
     }
-    const open = (x: number, y: number) => !solid(x, y) || kind(x, y) === DOOR;
-    if (open(cx, cy - 1)) { g.fillStyle = '#a8b8e8'; g.fillRect(px, py, 16, 3); g.fillStyle = '#6474b0'; g.fillRect(px, py + 3, 16, 3); g.fillStyle = '#141830'; g.fillRect(px, py + 6, 16, 1); }
-    if (open(cx, cy + 1)) { g.fillStyle = '#4a5a94'; g.fillRect(px, py + 12, 16, 4); g.fillStyle = '#141830'; g.fillRect(px, py + 11, 16, 1); }
-    if (open(cx - 1, cy)) { g.fillStyle = '#6474b0'; g.fillRect(px, py, 3, 16); }
-    if (open(cx + 1, cy)) { g.fillStyle = '#6474b0'; g.fillRect(px + 13, py, 3, 16); }
+    const open = (x: number, y: number) => !solid(x, y) || kind(x, y) === DOOR, red = cy >= (FURNACE + 9) * 2;
+    if ((cy >> 1) >= BOTTOM - 34 && (cy >> 1) < BOTTOM - 31) { g.fillStyle = cx + cy & 1 ? 'rgba(168,120,255,.5)' : 'rgba(90,47,176,.55)'; g.fillRect(px, py, 16, 16); if (cx % 8 === 0 && (cy >> 1) === BOTTOM - 33) { g.fillStyle = '#ffd84a'; g.fillRect(px + 2, py + 2, 12, 10); g.fillStyle = '#3a1c7a'; g.fillRect(px + 7, py + 5, 2, 4); } }
+    if (open(cx, cy - 1)) { g.fillStyle = red ? '#ff9a7a' : '#a8b8e8'; g.fillRect(px, py, 16, 3); g.fillStyle = red ? '#b04038' : '#6474b0'; g.fillRect(px, py + 3, 16, 3); g.fillStyle = '#141830'; g.fillRect(px, py + 6, 16, 1); }
+    if (open(cx, cy + 1)) { g.fillStyle = red ? '#8a2f2c' : '#4a5a94'; g.fillRect(px, py + 12, 16, 4); g.fillStyle = '#141830'; g.fillRect(px, py + 11, 16, 1); }
+    if (open(cx - 1, cy)) { g.fillStyle = red ? '#b04038' : '#6474b0'; g.fillRect(px, py, 3, 16); }
+    if (open(cx + 1, cy)) { g.fillStyle = red ? '#b04038' : '#6474b0'; g.fillRect(px + 13, py, 3, 16); }
   }
 
   // ---- one picture
@@ -218,7 +226,7 @@ export class Renderer {
     if (O + this.vh > 0) {
       for (let z = 0; z < ZONES.length; z++) this.patterns[z].setTransform(new DOMMatrix().translate(-Math.round(L * 0.6), -Math.round(O * 0.6)));
       for (let x = Math.max(0, X0); x <= Math.min(W - 1, X1); x++) {
-        const cut = [0, w.edges[1][x], w.edges[2][x], w.edges[3][x], WALL, H];
+        const cut = [0, w.edges[1][x], w.edges[2][x], w.edges[3][x], WALL, FURNACE, H];
         for (let z = 0; z < ZONES.length; z++) {
           const a = Math.max(cut[z], Y0), b = Math.min(cut[z + 1], Y1 + 1);
           if (b <= a) continue;
@@ -228,6 +236,7 @@ export class Renderer {
       }
     }
     if (Y1 > WALL && game.world.honey) this.hiveWalls(game, L, O, X0, X1, Y0, Y1);
+    if (Y1 > FURNACE) this.stormWalls(game, L, O, X0, X1, Y0, Y1);
     g.translate(-L, -O);
     this.roomsBehind(game, X0, X1, Y0, Y1);
     for (let ky = Math.floor(Math.max(0, Y0) / CH); ky <= Math.floor(Y1 / CH); ky++) {
@@ -316,6 +325,16 @@ export class Renderer {
     for (const fill of ['#260f03', this.hive]) {
       g.fillStyle = fill;
       for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) if (!w.solid(x, y) && w.inHive(x, y)) g.fillRect(x * T - L, y * T - O, T, T);
+    }
+  }
+
+  private stormWalls(game: Game, L: number, O: number, X0: number, X1: number, Y0: number, Y1: number) {
+    const { g } = this, w = game.world, c = w.storm;
+    if (X1 < c.x - c.rx - 1 || X0 > c.x + c.rx + 1 || Y1 < c.y - c.ry - 1 || Y0 > c.y + c.ry + 1) return;
+    for (let y = Y0; y <= Y1; y++) {
+      g.fillStyle = `hsl(228 46% ${10 + (1 - (y - c.y + c.ry) / (c.ry * 2)) * 9}%)`;
+      for (let x = X0; x <= X1; x++) if (!w.solid(x, y) && w.inStorm(x, y)) g.fillRect(x * T - L, y * T - O, T, T);
+      if (isSolid(w.get(c.x, y))) continue;
     }
   }
 
@@ -469,7 +488,8 @@ export class Renderer {
       for (let i = 0; i < p.returned; i++) sprite(g, 'bee', tick / 3 + i, x + 60 + i * 38, f - 60 + Math.sin(tick / 14 + i) * 9, i % 2 > 0);
       for (const dx of [40, 190, 300, 500]) { const h = 26 + hash(dx, 2) * 50; g.fillStyle = '#f0ac2e'; g.fillRect(x + dx, r.y * T, 5, h); g.fillStyle = '#fff0a6'; g.fillRect(x + dx, r.y * T, 2, h); g.fillStyle = '#ffd257'; g.fillRect(x + dx - 1, r.y * T + h, 7, 6); }
     }
-    if (Y1 >= TRACK - 6 && Y0 <= TRACK) this.train(game, X0, X1);
+    for (const line of TRACKS) if (Y1 >= line - 6 && Y0 <= line) this.train(game, X0, X1, line);
+    if (Y1 > FURNACE) this.furnace(game, X0, X1, Y0, Y1);
     for (const k of w.cabins.keys()) { // a light over every sealed door
       const r = w.cabins[k];
       if (p.cabins.includes(k) || !this.visible(r, X0, X1, Y0, Y1)) continue;
@@ -479,8 +499,60 @@ export class Renderer {
     }
   }
 
-  private train(game: Game, X0: number, X1: number) {
-    const { g } = this, f = TRACK * T, c = game.trainClock, x0 = Math.max(0, X0), x1 = Math.min(W, X1 + 1);
+  /** The people and things of the Red Decks. */
+  private furnace(game: Game, X0: number, X1: number, Y0: number, Y1: number) {
+    const { g, tick } = this, w = game.world, R = w.rooms, p = game.p, see = (id: keyof typeof R) => this.visible(R[id], X0, X1, Y0, Y1), left = (x: number) => p.x * T < x;
+    if (see('copy')) {
+      const r = R.copy, f = (r.y + r.h) * T, x = r.x * T;
+      g.save(); g.translate(x + 10, f - MH); g.filter = 'brightness(.8) saturate(.55)'; machine(g, { m: 'digger', v: 1, d: 'miner' }, 0, null, true); g.filter = 'none'; g.fillStyle = '#fff3a8'; g.font = '13px "Jersey 10"'; g.fillText('17', 66, 68); g.restore();
+      g.fillStyle = '#4a2c1c'; g.fillRect(x + 300, f - 24, 62, 5); g.fillRect(x + 306, f - 19, 4, 19); g.fillRect(x + 352, f - 19, 4, 19);
+      g.fillStyle = '#8a90a0'; g.fillRect(x + 322, f - 37, 16, 13); g.fillRect(x + 338, f - 34, 6, 3); g.fillRect(x + 326, f - 40, 8, 3);
+      for (let i = 0; i < 3; i++) { const u = (tick * 0.5 + i * 14) % 42; g.fillStyle = `rgba(240,240,255,${0.7 - u / 60})`; g.fillRect(x + 343 + Math.sin(u / 7) * 4 | 0, f - 38 - u | 0, 4, 4); }
+      sprite(g, 'copy', tick / 16, x + 270, f + 1, left(x + 270)); stand(g, 'barrel', x + 400, f + 1);
+      if (p.friend) { g.fillStyle = '#ffd84a'; g.fillRect(x + 346, f - 30, 8, 6); }
+    }
+    if (see('reactor')) {
+      const r = R.reactor, f = (r.y + r.h) * T, x = (r.x + r.w / 2) * T, on = p.reactor;
+      g.fillStyle = '#2a1418'; g.fillRect(x - 58, f - 150, 116, 150); g.fillStyle = '#6a2a2c'; g.fillRect(x - 52, f - 144, 104, 138);
+      g.fillStyle = on ? '#0e3a34' : '#1c0c10'; g.fillRect(x - 40, f - 130, 80, 112);
+      for (let i = 0; i < 4; i++) { const h = on ? 84 + Math.sin(tick / 26 + i * 1.6) * 14 : 30; g.fillStyle = on ? '#8df0c0' : '#4a5060'; g.fillRect(x - 32 + i * 18, f - 20 - h, 10, h); g.fillStyle = on ? '#eafff4' : '#6a7080'; g.fillRect(x - 32 + i * 18, f - 20 - h, 4, h); }
+      stand(g, 'server', x - 180, f + 1); stand(g, 'server', x + 180, f + 1); stand(g, 'elevator', x + 110, f + 1);
+    }
+    if (see('arch')) {
+      const r = R.arch, f = (r.y + r.h) * T, x = r.x * T, boss = game.foes.find((q) => q.kind === 'arch'), next = game.fight && game.shielded ? boss?.home ?? 9 : 9;
+      g.fillStyle = '#7a5a1a'; g.fillRect(x + 536, r.y * T, 6, 40); const sw = this.calm ? 0 : Math.sin(tick / 30) * 0.12; g.save(); g.translate(x + 539, r.y * T + 34); g.rotate(sw); g.fillStyle = '#e0a41a'; g.fillRect(-16, 0, 32, 30); g.fillRect(-23, 26, 46, 8); g.fillStyle = '#fff3a8'; g.fillRect(-12, 2, 5, 24); g.fillStyle = '#5a3a10'; g.fillRect(-4, 33, 8, 7); g.restore();
+      game.rods().forEach((q, i) => {
+        const qx = q.x * T, qf = q.y * T, out = p.arch || (boss && boss.home > i), glow = i === next;
+        g.fillStyle = '#3a4256'; g.fillRect(qx - 14, qf - 12, 28, 12);
+        g.fillStyle = glow ? (tick % 30 < 15 ? '#fffbe0' : '#ffd84a') : '#8df0e0';
+        if (!out) { g.fillRect(qx - 5, qf - 62, 10, 52); g.fillStyle = '#eafff4'; g.fillRect(qx - 5, qf - 62, 3, 52); if (glow) { g.fillStyle = '#ffd84a'; g.fillRect(qx - 3, qf - 88 + Math.sin(tick / 8) * 4, 7, 14); g.fillRect(qx - 7, qf - 78 + Math.sin(tick / 8) * 4, 15, 5); } }
+      });
+      stand(g, 'lamp', x + 160, f + 1); stand(g, 'lamp', x + r.w * T - 160, f + 1);
+    }
+    const c = w.storm;
+    if (this.visible({ x: c.x - c.rx, y: c.y - c.ry, w: c.rx * 2, h: c.ry * 2 }, X0, X1, Y0, Y1)) {
+      if (!p.storm) for (const b of c.bolts) {
+        for (let k = 1; k < b.length; k++) {
+          const [ax, ay] = b[k - 1], [bx, by] = b[k];
+          if (by < Y0 - 1 || ay > Y1 + 1) continue;
+          for (const [wd, col] of [[7, 'rgba(120,160,255,.35)'], [3, '#ffe45a'], [1, '#ffffff']] as const) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(ax * T + 16, ay * T + 16); g.lineTo(bx * T + 16 + (hash(bx, by) - 0.5) * 12, by * T + 16); g.stroke(); }
+        }
+      }
+      for (let i = 0; i < 70; i++) { // rain: still at first, falling once the storm wakes up
+        const rx = c.x - c.rx * 0.8 + hash(i, 1, 9) * c.rx * 1.6, fall = p.storm ? (tick * 0.35 + hash(i, 3, 9) * 60) % 60 : 0, ry = c.y - c.ry * 0.7 + ((hash(i, 2, 9) * c.ry * 1.2 + fall) % (c.ry * 1.2));
+        if (w.solid(Math.floor(rx), Math.floor(ry))) continue;
+        g.fillStyle = '#8fc4ee'; g.fillRect(rx * T | 0, ry * T | 0, 2, p.storm ? 9 : 5);
+      }
+      const ax = c.x * T + 34, ay = p.aster ? this.floorUnder(w, c.x + 1, c.y) * T : (c.y - 3) * T + Math.sin(tick / 60) * 2;
+      g.save(); g.translate(ax, ay); if (!p.aster) g.rotate(-0.35); sprite(g, 'aster', p.aster ? tick / 14 : 0, 0, 0, left(ax)); g.restore();
+      if (!p.aster) { g.fillStyle = '#e8eef8'; g.fillRect(ax - 22, ay - 74, 44, 5); g.fillRect(ax - 27, ay - 69, 54, 5); g.fillRect(ax - 20, ay - 64, 1, 34); g.fillRect(ax + 20, ay - 64, 1, 34); }
+    }
+    for (const s of game.strikes) { g.fillStyle = `rgba(255,228,90,${0.3 + (0.9 - s.t) * 0.6})`; g.fillRect(s.x * T - 22, s.y * T - 4, 44, 5); g.fillRect(s.x * T - 1, s.y * T - 160, 2, 156); }
+  }
+  private floorUnder(w: Game['world'], x: number, y: number) { while (!w.solid(x, y) && y < BOTTOM) y++; return y; }
+
+  private train(game: Game, X0: number, X1: number, line: number) {
+    const { g } = this, f = line * T, c = game.trainClock, x0 = Math.max(0, X0), x1 = Math.min(W, X1 + 1);
     g.fillStyle = '#2a2016'; for (let x = x0 * 2; x < x1 * 2; x++) g.fillRect(x * 16 + 2, f - 5, 10, 5);
     g.fillStyle = '#8a96ac'; g.fillRect(x0 * T, f - 8, (x1 - x0) * T, 3);
     g.fillStyle = '#ffe98a'; for (let x = Math.ceil(x0 / 9) * 9; x < x1; x += 9) { g.fillRect(x * T, f - 184, 14, 4); }
@@ -500,7 +572,7 @@ export class Renderer {
         if (!d || w.solid(x, y)) continue;
         const z = w.zone(x, y), px = x * T, py = y * T;
         if (d >= 10) {
-          if (w.solid(x, y + 1) && y <= Y1 + 3) this.furniture(d, w.biome[4], x, y);
+          if (w.solid(x, y + 1) && y <= Y1 + 3) { if (z === 5) this.forge(d, x, y); else this.furniture(d, w.biome[4], x, y); }
           continue;
         }
         if (d >= 6) {
@@ -526,6 +598,14 @@ export class Renderer {
         }
       }
     }
+  }
+
+  private forge(d: number, x: number, y: number) {
+    const { g, tick } = this, cx = x * T + 16, f = y * T + T;
+    if (d === 11) { // a brazier
+      g.fillStyle = '#3a1a1c'; g.fillRect(cx - 2, f - 22, 4, 22); g.fillRect(cx - 11, f - 28, 22, 7); g.fillRect(cx - 8, f - 2, 16, 3);
+      for (let i = 0; i < 5; i++) { const h = 7 + Math.abs(Math.sin(tick / 7 + i * 1.7 + x)) * 13; g.fillStyle = i % 2 ? '#ffd84a' : '#ff8a2a'; g.fillRect(cx - 10 + i * 4, f - 28 - h, 4, h); }
+    } else if (d === 12) { g.fillStyle = '#3a4256'; g.fillRect(cx - 14, f - 20, 30, 8); g.fillRect(cx - 20, f - 18, 8, 4); g.fillRect(cx - 5, f - 12, 12, 7); g.fillRect(cx - 11, f - 5, 24, 5); g.fillStyle = '#8a96ac'; g.fillRect(cx - 14, f - 20, 30, 2); } else stand(g, 'barrel', cx, f + 1);
   }
 
   private furniture(d: number, biome: number, x: number, y: number) {
@@ -576,7 +656,15 @@ export class Renderer {
         g.beginPath(); g.moveTo(x, y - 20); g.lineTo(x, y - 90); g.stroke();
         sprite(g, 'spider', tick / 4, x, y, f.flip);
       } else if (f.kind === 'sorcerer') sprite(g, 'sorcerer', f.mode === 'cast' ? 2 + (1 - Math.max(0, f.t)) * 5 : f.t > 1.55 && f.mode === 'walk' ? 7 + (1.9 - f.t) * 5 : Math.floor(tick / 22) % 2, x, y + 2, f.flip);
-      else if (f.kind === 'bee') { sprite(g, 'bee', f.mode === 'lost' ? tick / 9 : tick / 3, x, y, f.flip); if (f.mode === 'lost') { g.fillStyle = '#ffd84a'; g.fillRect((x | 0) + 1, (y - 30) | 0, 3, 7); g.fillRect((x | 0) + 1, (y - 21) | 0, 3, 3); } } else sprite(g, f.kind, moving ? tick / 7 : f.kind === 'bertha' ? tick / 60 : 0, x, y + 1, f.kind === 'bertha' && f.calm ? f.x > p.x : f.flip);
+      else if (f.kind === 'arch') {
+        const n = f.home, hot = f.mode === 'cast' ? 2 + (1 - Math.max(0, f.t)) * 4 : f.mode === 'stalk' ? 7 + Math.floor(tick / 12) % 2 : Math.floor(tick / 24) % 2, bobY = this.calm ? 0 : Math.round(Math.sin(tick / 26) * 3);
+        sprite(g, 'arch', f.calm ? Math.floor(tick / 30) % 2 : hot, x, y + bobY, f.flip);
+        // the hat grows with his temper
+        const tall = 22 + n * 20, hx = x + (f.flip ? 8 : -8) * 0, hy = y - 78 + bobY;
+        for (let k = 0; k < tall; k += 2) { const wd = Math.max(2, Math.round(17 * (1 - k / tall))), lean = Math.round(Math.sin(k / 15 + tick / 34) * (k / 9)); g.fillStyle = (k >> 1) % 7 === 3 ? '#ffd84a' : k % 4 ? '#5a2fb0' : '#6f42cc'; g.fillRect(hx - wd + lean, hy - k, wd * 2, 2); }
+        g.fillStyle = '#3a1c7a'; g.fillRect(hx - 26, hy, 52, 5); g.fillStyle = '#ffd84a'; g.fillRect(hx - 17, hy - 4, 34, 3);
+        if (game.fight && game.shielded) { g.strokeStyle = tick % 20 < 10 ? 'rgba(141,240,224,.9)' : 'rgba(141,240,224,.5)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y - 52, 56, 74, 0, 0, Math.PI * 2); g.stroke(); }
+      } else if (f.kind === 'bee') { sprite(g, 'bee', f.mode === 'lost' ? tick / 9 : tick / 3, x, y, f.flip); if (f.mode === 'lost') { g.fillStyle = '#ffd84a'; g.fillRect((x | 0) + 1, (y - 30) | 0, 3, 7); g.fillRect((x | 0) + 1, (y - 21) | 0, 3, 3); } } else sprite(g, f.kind, moving ? tick / 7 : f.kind === 'bertha' ? tick / 60 : 0, x, y + 1, f.kind === 'bertha' && f.calm ? f.x > p.x : f.flip);
       g.filter = 'none';
       if (!f.calm && !BOSSES.includes(f.kind) && f.hp < FOES[f.kind].hp) {
         g.fillStyle = '#0a101c'; g.fillRect((x | 0) - 13, (y - FOES[f.kind].h * T - 9) | 0, 26, 4);
@@ -591,6 +679,12 @@ export class Renderer {
       const x = (b.x * T) | 0, y = (b.y * T) | 0;
       if (b.kind === 'fire') { g.drawImage(IMG.sprites, (Math.floor(tick / 5) % 3) * 26, META.sprites.fire[0], 26, 26, x - 13, y - 13, 26, 26); if (Math.random() < 0.4) this.bits.push({ x, y, vx: (Math.random() - 0.5) * 50, vy: -40, t: 0.3, c: '#ff8a4a', s: 2 }); } else if (b.kind === 'spark') { g.fillStyle = tick % 6 < 3 ? '#8ce07a' : '#ffe98a'; g.fillRect(x - 4, y - 4, 8, 8); g.fillStyle = '#ffffff'; g.fillRect(x - 2, y - 2, 4, 4); } else { g.fillStyle = '#e8a0c0'; g.fillRect(x - 5, y - 5, 10, 10); g.fillStyle = '#ffe6f2'; g.fillRect(x - 3, y - 4, 4, 4); }
     }
+    for (const b of this.beams) {
+      b.t -= dt;
+      const [A, B] = b.pts;
+      for (const [wd, c] of [[14, 'rgba(200,120,255,.35)'], [7, '#d8a0ff'], [3, '#ffffff']] as const) { g.strokeStyle = c; g.lineWidth = wd * Math.max(0.2, b.t * 4); g.beginPath(); g.moveTo(A.x * T, A.y * T); g.lineTo(B.x * T, B.y * T); g.stroke(); }
+    }
+    this.beams = this.beams.filter((b) => b.t > 0);
     for (const a of this.arcs) {
       a.t -= dt;
       for (let i = 1; i < a.pts.length; i++) {
@@ -639,6 +733,13 @@ export class Renderer {
     const { g, tick } = this, w = game.world;
     for (let y = Math.max(0, Y0); y <= Y1; y++) {
       for (let x = X0; x <= X1; x++) {
+        if (w.get(x, y) === LAVA) {
+          const top = w.get(x, y - 1) !== LAVA, s = this.calm ? 0 : tick;
+          g.fillStyle = '#c8380e'; g.fillRect(x * T, y * T + (top ? 5 : 0), T, T - (top ? 5 : 0));
+          for (let i = 0; i < 3; i++) { const u = (s * 0.12 + hash(x, y, i) * 40) % 40; g.fillStyle = i ? '#ff7a1a' : '#8a1f0a'; g.fillRect(x * T + hash(i, x, y) * 22, y * T + 8 + ((u + i * 8) % 20), 10, 4); }
+          if (top) for (let i = 0; i < 4; i++) { const h = Math.round(Math.sin(s / 30 + x * 1.1 + i * 0.8) * 2); g.fillStyle = '#ffd84a'; g.fillRect(x * T + i * 8, y * T + 4 + h, 8, 3); g.fillStyle = '#ff9a2a'; g.fillRect(x * T + i * 8, y * T + 7 + h, 8, 3); }
+          continue;
+        }
         if (w.get(x, y) !== BRINE) continue;
         g.fillStyle = 'rgba(38,128,124,.42)';
         const top = w.get(x, y - 1) === AIR;
@@ -659,6 +760,11 @@ export class Renderer {
     for (const s of game.shots) if (s.kind === 'flare') add(s.x * T, s.y * T, 190 + flick * 3);
     for (const b of game.bolts) add(b.x * T, b.y * T, b.kind === 'fire' ? 120 : 44);
     if (game.fight && p.lake) add((p.lake.x + 15) * T, (p.lake.y + 5) * T, 520);
+    if (O + this.vh > FURNACE * T) { // lava lights the halls
+      const w2 = game.world; let n = 0;
+      for (let y = Math.max(FURNACE, Math.floor(O / T) - 3); y < (O + this.vh) / T + 3 && n < 14; y++) for (let x = Math.floor(L / T) - 3; x < (L + this.vw) / T + 3 && n < 14; x++) if (x % 4 === 0 && w2.get(x, y) === LAVA && w2.get(x, y - 1) === AIR) { add(x * T, y * T, 150); n++; }
+      const c = w2.storm; if (Math.abs(p.x - c.x) < c.rx + 24 && Math.abs(p.y - c.y) < c.ry + 16) add(c.x * T, (c.y - 2) * T, c.rx * T * 0.95);
+    }
     for (const q of game.loose) add(q.x * T, q.y * T, 26);
     const R = game.world.rooms, room = (r: { x: number; y: number; w: number; h: number }, k: number) => { if (Math.abs(r.x - p.x) < 40 && Math.abs(r.y - p.y) < 24) add((r.x + r.w / 2) * T, (r.y + r.h / 2) * T, r.w * T * k); };
     room(R.garden, 0.95);
@@ -667,7 +773,8 @@ export class Renderer {
     if (p.y > WALL - 10) {
       for (const id of ['other', 'tansy', 'kest', 'graves', 'hive'] as const) room(R[id], 0.62);
       room(R.quarters, p.quarters ? 0.85 : 0.45);
-      if (Math.abs(p.y - TRACK) < 20) { const c = game.trainClock; if (c < 14) add((game.trainAt) * T, (TRACK - 1.5) * T, 420); }
+      if (Math.abs(p.y - game.track) < 20) { const c = game.trainClock; if (c < 14) add((game.trainAt) * T, (game.track - 1.5) * T, 420); }
+      if (p.y > FURNACE) { room(R.copy, 0.75); room(R.reactor, p.reactor ? 0.8 : 0.4); room(R.arch, 0.62); }
     }
     room(R.truffle, 0.62);
     if (p.camp) room(R.camp, 0.85);
@@ -707,6 +814,7 @@ export class Renderer {
       put(label, ax, ay + size * 1.25, c, 0.9);
       return true;
     };
+    if (game.hint2) arrow(game.hint2.x, game.hint2.y, '#c8a0f4', 'Something hidden');
     if (goal && Math.hypot(goal.x - p.x, goal.y - p.y) > 9) arrow(goal.x, goal.y, '#ffd84a', `${Math.round(Math.hypot(goal.x - p.x, goal.y - p.y))} m`);
     if (game.scan) {
       const q = game.scan;

@@ -12,6 +12,9 @@
   "hedge",
   "hot",
   "honey",
+  "lava",
+  "scorch",
+  "storm",
   "wood"
  ],
  "items": [
@@ -54,7 +57,20 @@
   "Pitchblende",
   "Royal jelly",
   "Amber wax",
-  "Singing comb"
+  "Singing comb",
+  "Uranium",
+  "Plasma glass",
+  "Fused gold",
+  "Control rod",
+  "Tungsten",
+  "Uranium glass",
+  "Cobalt-60",
+  "Firesalt",
+  "Felt moss",
+  "Badge",
+  "Solid lightning",
+  "Hanging rain",
+  "Thunder in a jar"
  ],
  "gear": [
   "flare",
@@ -62,6 +78,7 @@
   "arc",
   "frost",
   "magnet",
+  "plasma",
   "drill",
   "hull",
   "oxygen",
@@ -71,6 +88,7 @@
   "jets",
   "scanner",
   "ribs",
+  "boron",
   "lining",
   "rebreather"
  ],
@@ -87,7 +105,8 @@
    "digger",
    "spider",
    "cap",
-   "bee"
+   "bee",
+   "hat"
   ]
  },
  "drivers": {
@@ -225,8 +244,38 @@
    26,
    3
   ],
-  "gnome": [
+  "slime": [
    778,
+   56,
+   28,
+   4
+  ],
+  "slimelet": [
+   807,
+   28,
+   14,
+   4
+  ],
+  "arch": [
+   822,
+   126,
+   106,
+   9
+  ],
+  "copy": [
+   929,
+   28,
+   50,
+   5
+  ],
+  "aster": [
+   980,
+   32,
+   36,
+   4
+  ],
+  "gnome": [
+   1017,
    14,
    22,
    3
@@ -276,6 +325,10 @@
   "truffle",
   "kest",
   "tansy",
+  "arch",
+  "copy",
+  "aster",
+  "slime",
   "conductor",
   "bee"
  ],
@@ -376,117 +429,129 @@
    96,
    64
   ],
-  "server": [
+  "redpanel": [
    364,
    227,
+   96,
+   64
+  ],
+  "server": [
+   0,
+   317,
    65,
    55
   ],
   "rail": [
-   430,
-   227,
+   66,
+   317,
    80,
    52
   ],
   "plant0": [
-   0,
+   147,
    317,
    30,
    48
   ],
   "plant1": [
-   31,
+   178,
    317,
    30,
    48
   ],
   "plant2": [
-   62,
+   209,
    317,
    30,
    48
   ],
   "plant3": [
-   93,
+   240,
    317,
    30,
    48
   ],
   "shroom": [
-   124,
+   271,
    317,
    23,
    46
   ],
   "shroom2": [
-   148,
+   295,
    317,
    23,
    46
   ],
   "pad": [
-   172,
+   319,
    317,
    23,
    46
   ],
   "plate": [
-   196,
+   343,
    317,
    32,
    32
   ],
   "platetop": [
-   229,
+   376,
    317,
    32,
    32
   ],
   "water": [
-   262,
+   409,
    317,
    16,
    32
   ],
+  "redplate": [
+   426,
+   317,
+   32,
+   32
+  ],
   "barrel": [
-   279,
+   459,
    317,
    24,
    30
   ],
   "bush0": [
-   304,
+   484,
    317,
    22,
    30
   ],
   "bush1": [
-   327,
-   317,
+   0,
+   373,
    22,
    30
   ],
   "bush2": [
-   350,
-   317,
+   23,
+   373,
    22,
    30
   ],
   "bush3": [
+   46,
    373,
-   317,
    22,
    30
   ],
   "icicle": [
-   396,
-   317,
+   69,
+   373,
    16,
    23
   ],
   "flowers": [
-   413,
-   317,
+   86,
+   373,
    91,
    13
   ]

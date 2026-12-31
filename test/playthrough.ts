@@ -8,13 +8,13 @@ export function finish(seeds: number[]) {
   for (const seed of seeds) {
     test(`a scripted player finishes world ${seed}`, () => {
       const b = new Bot(seed);
-      const done = b.run(420, (g) => { if (!g.p.camp && g.near === 'camp') g.repairCamp(); return g.p.said.includes('bell'); });
+      const done = b.run(600, (g) => { if (!g.p.camp && g.near === 'camp') g.repairCamp(); return g.p.said.includes('glass'); });
       const minutes = b.frames / 3600;
       assert.ok(done, `stopped at ${b.g.p.record} m`);
       assert.equal(b.trapped, 0);
-      assert.ok(b.g.p.record >= BOTTOM - 8 && b.g.p.fish && b.g.p.ribs && b.g.p.lining);
-      assert.ok(b.deaths.length <= 10, `lost ${b.deaths.length} copies`);
-      assert.ok(minutes > 80 && minutes < 400, `took ${minutes.toFixed(0)} minutes`);
+      assert.ok(b.g.p.record >= BOTTOM - 8 && b.g.p.fish && b.g.p.ribs && b.g.p.lining && b.g.p.boron && b.g.p.arch);
+      assert.ok(b.deaths.length <= 16, `lost ${b.deaths.length} copies`);
+      assert.ok(minutes > 80 && minutes < 600, `took ${minutes.toFixed(0)} minutes`);
     });
   }
 }

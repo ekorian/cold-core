@@ -70,6 +70,10 @@ export class Sound {
     else if (e.e === 'thud') { this.noise(300, 0.3, 0.6, 60); this.tone(80, 34, 0.3, 0.4, 'sine'); }
     else if (e.e === 'shot') e.w === 'flare' ? this.noise(2400, 0.35, 0.22, 400) : e.w === 'rivet' ? this.tone(420, 90, 0.09, 0.2) : e.w === 'frost' ? this.noise(5200, 0.3, 0.2, 1800) : e.w === 'magnet' ? this.tone(160, 900, 0.16, 0.22, 'triangle') : this.tone(1400, 200, 0.18, 0.14, 'sawtooth');
     else if (e.e === 'bounce') this.tone(180, 620, 0.22, 0.2, 'sine');
+    else if (e.e === 'beam') { this.tone(900, 120, 0.35, 0.25, 'sawtooth'); this.noise(3000, 0.3, 0.2, 400); }
+    else if (e.e === 'strike') { this.noise(5000, 0.5, 0.45, 90); this.tone(1800, 60, 0.2, 0.2, 'square'); }
+    else if (e.e === 'rod') this.chime([330, 440, 587, 880], 0.07, 0.2);
+    else if (e.e === 'sizzle') this.noise(6000, 0.6, 0.35, 900);
     else if (e.e === 'horn') { this.tone(311, 311, 1.1, 0.16, 'sawtooth'); this.tone(370, 370, 1.1, 0.12, 'sawtooth'); this.tone(466, 466, 1.1, 0.1, 'sawtooth'); }
     else if (e.e === 'door') { this.tone(120, 70, 0.4, 0.3, 'square'); this.chime([784, 1046], 0.12); }
     else if (e.e === 'log') this.chime([587, 740, 880], 0.09);
@@ -85,6 +89,8 @@ export class Sound {
     else if (e.e === 'click') this.tone(700, 500, 0.05, 0.1);
     else if (e.e === 'ice') this.tone(2400, 1500, 0.12, 0.05, 'triangle');
   }
+  /** The furnace bell. */
+  toll(vol: number) { if (this.c && !this.muted) for (const [f, l] of [[196, 2.6], [392, 1.8], [523, 1.1]] as const) this.tone(f, f * 0.995, l, vol, 'sine'); }
   coins() { this.chime([988, 1318, 1568], 0.06, 0.12); }
   buy() { this.chime([440, 554, 659, 880], 0.07); }
 }

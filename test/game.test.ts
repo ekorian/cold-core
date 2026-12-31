@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'bun:test';
 import { BATTERY, CAMP_REPAIR, FOES, HULL, ID, ITEMS, OXYGEN, REBREATHER, SHIP_X, SILK, START, UPGRADES, W, WEAPONS, ZONES } from '../src/data.ts';
 import { Game, type Ev } from '../src/sim.ts';
-import { AIR, BRINE, DEAD, makeWorld, ORE, ROCK, World } from '../src/world.ts';
+import { AIR, BRINE, DEAD, makeWorld, ORE, ROCK, World, isOre } from '../src/world.ts';
 import { RADIO } from '../src/story.ts';
 import { cave, deep, fresh, run } from './helpers.ts';
 import meta from '../src/assets/meta.json' with { type: 'json' };
@@ -19,7 +19,7 @@ test('worlds: enough air parts above Dead Air, a sealed gate, sensible ore', () 
     for (const [n, k] of REBREATHER) assert.ok(w.countAboveGate(n) >= k * 3, `${n} in ${seed}`);
     for (let x = 0; x < W; x++) for (let y = w.edges[2][x]; y < w.edges[2][x] + 6; y++) assert.ok(w.get(x, y) === DEAD || w.get(x, y) >= ORE, `hole in the gate at ${x}, ${y}`);
     let ore = 0;
-    for (const v of w.t) if (v >= ORE) ore++;
+    for (const v of w.t) if (isOre(v)) ore++;
     assert.ok(ore / w.t.length > 0.03 && ore / w.t.length < 0.1);
     for (const r of Object.values(w.rooms)) for (let x = r.x; x < r.x + r.w; x++) { assert.ok(w.solid(x, r.y + r.h), 'room floor'); assert.equal(w.get(x, r.y + r.h - 1), AIR); }
   }
